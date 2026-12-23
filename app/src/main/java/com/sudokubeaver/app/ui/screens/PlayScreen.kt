@@ -73,13 +73,13 @@ fun PlayScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.size(48.dp)
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.sudoku_beaver_mascot),
                             contentDescription = "SudokuBeaver mascot",
-                            modifier = Modifier.fillMaxSize().padding(4.dp).clip(CircleShape)
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
                         )
                     }
                     Column {
