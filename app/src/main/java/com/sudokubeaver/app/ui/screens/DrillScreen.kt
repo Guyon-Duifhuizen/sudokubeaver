@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +37,8 @@ import com.sudokubeaver.app.ui.components.DigitKeypadRow
 import com.sudokubeaver.app.ui.components.SudokuBoardView
 import com.sudokubeaver.app.viewmodel.DrillFeedback
 import com.sudokubeaver.app.viewmodel.DrillUiState
+import com.sudokubeaver.domain.model.NotationMode
+import com.sudokubeaver.domain.model.SudokuUnits
 
 @Composable
 fun DrillScreen(
@@ -43,7 +46,7 @@ fun DrillScreen(
     onBack: () -> Unit,
     onCellClick: (Int) -> Unit,
     onDigitAction: (Int) -> Unit,
-    onToggleMarks: () -> Unit,
+    onCycleNotation: () -> Unit,
     onHintClick: () -> Unit,
     onRevealClick: () -> Unit,
     onNextDrill: () -> Unit,
@@ -58,10 +61,31 @@ fun DrillScreen(
     val shownElims = if (uiState.hintLevel >= 2 || uiState.completed) step.eliminations else emptyMap()
     val shownPlacement = if (uiState.hintLevel >= 2 && !uiState.completed) step.placement else null
 
-    val displayedCandidates = if (uiState.showCandidates) {
-        uiState.currentCandidates
-    } else {
-        List(81) { 0 }
+    val displayedCornerMarks = remember(uiState.notationMode, uiState.currentValues, uiState.currentCandidates) {
+        if (uiState.notationMode == NotationMode.SNYDER) {
+            SudokuUnits.computeSnyderMarks(
+                uiState.currentValues.toIntArray(),
+                uiState.currentCandidates.toIntArray()
+            ).toList()
+        } else {
+            List(81) { 0 }
+        }
+    }
+
+    val displayedCenterMarks = remember(uiState.notationMode, uiState.currentCandidates) {
+        if (uiState.notationMode == NotationMode.FULL) {
+            uiState.currentCandidates
+        } else {
+            List(81) { 0 }
+        }
+    }
+
+    val hintOverlayMarks = remember(uiState.hintLevel, uiState.completed, step, uiState.currentCandidates) {
+        if (uiState.hintLevel >= 2 || uiState.completed) {
+            SudokuUnits.computeFocusedStepMarks(uiState.currentCandidates.toIntArray(), step).toList()
+        } else {
+            emptyList()
+        }
     }
 
     Column(
@@ -70,7 +94,7 @@ fun DrillScreen(
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Compact Top Bar with Marks toggle & Streak badge
+        // Compact Top Bar with Notation mode chip (Clean / Snyder / All Notes) & Streak badge
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -92,9 +116,9 @@ fun DrillScreen(
                     )
                     Text(
                         text = if (isPlacement) {
-                            "Select any cell forced by this technique & tap its digit"
+                            "Tap the forced cell & its digit"
                         } else {
-                            "Select a target cell & tap the candidate to eliminate"
+                            "Tap a target cell & the digit to remove"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -106,9 +130,9 @@ fun DrillScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilterChip(
-                    selected = uiState.showCandidates,
-                    onClick = onToggleMarks,
-                    label = { Text("Marks", style = MaterialTheme.typography.labelSmall) },
+                    selected = uiState.notationMode != NotationMode.OFF,
+                    onClick = onCycleNotation,
+                    label = { Text(uiState.notationMode.shortLabel, style = MaterialTheme.typography.labelSmall) },
                     leadingIcon = {
                         Icon(
                             Icons.Rounded.GridOn,
@@ -150,8 +174,8 @@ fun DrillScreen(
                 is DrillFeedback.TrueButDifferentTechnique -> feedback.message
                 is DrillFeedback.Incorrect -> feedback.message
             }
-            uiState.hintLevel == 1 -> "Nudge: ${step.nudgeText}"
-            uiState.hintLevel >= 2 -> "Proof: ${step.explanation}"
+            uiState.hintLevel == 1 -> "Hint: ${step.nudgeText}"
+            uiState.hintLevel >= 2 -> "Why: ${step.explanation}"
             else -> null
         }
 
@@ -184,8 +208,8 @@ fun DrillScreen(
         SudokuBoardView(
             givens = uiState.drill.initialValues.toList(),
             values = uiState.currentValues,
-            cornerMarks = List(81) { 0 },
-            centerMarks = displayedCandidates,
+            cornerMarks = displayedCornerMarks,
+            centerMarks = displayedCenterMarks,
             selectedCell = uiState.selectedCell,
             highlightedDigit = uiState.highlightedDigit,
             nudgeCells = nudgeCells,
@@ -193,6 +217,7 @@ fun DrillScreen(
             secondaryCells = secondaryCells,
             eliminations = shownElims,
             forcedPlacement = shownPlacement,
+            hintOverlayMarks = hintOverlayMarks,
             onCellClick = onCellClick,
             modifier = Modifier.padding(vertical = 4.dp)
         )

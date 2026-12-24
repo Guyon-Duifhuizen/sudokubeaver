@@ -11,6 +11,7 @@ import com.sudokubeaver.domain.model.BoardSnapshot
 import com.sudokubeaver.domain.model.DifficultyTier
 import com.sudokubeaver.domain.model.GridValidationResult
 import com.sudokubeaver.domain.model.LogicalStep
+import com.sudokubeaver.domain.model.NotationMode
 import com.sudokubeaver.domain.model.SavedGame
 import com.sudokubeaver.domain.model.SolverGrid
 import com.sudokubeaver.domain.model.SolverSettings
@@ -61,7 +62,7 @@ data class DrillUiState(
     val drill: PracticeDrill,
     val activeStep: LogicalStep,
     val lockedToActiveStep: Boolean = false,
-    val showCandidates: Boolean = true,
+    val notationMode: NotationMode = NotationMode.SNYDER,
     val isMixedMode: Boolean,
     val mixedPool: List<Technique>,
     val currentValues: List<Int>,
@@ -327,11 +328,52 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { repository.upsertGame(updated) }
     }
 
-    enum class FastFillScope { ROW, COL, BOX, ALL }
+    enum class FastFillScope { SNYDER_BOX, SNYDER_ALL, ROW, COL, BOX, ALL, CLEAR_ALL }
 
     fun fastFillCandidates(scope: FastFillScope) {
         val state = _activeGame.value ?: return
         val game = state.game
+        if (scope == FastFillScope.CLEAR_ALL) {
+            val hasAnyMarks = game.current.cornerMarks.any { it != 0 } || game.current.centerMarks.any { it != 0 }
+            if (hasAnyMarks) {
+                commitBoardMutation(
+                    state,
+                    game.current.copy(
+                        cornerMarks = List(81) { 0 },
+                        centerMarks = List(81) { 0 }
+                    )
+                )
+            }
+            return
+        }
+
+        val solverGrid = game.toSolverGrid()
+
+        if (scope == FastFillScope.SNYDER_BOX || scope == FastFillScope.SNYDER_ALL) {
+            val snyderAll = SudokuUnits.computeSnyderMarks(solverGrid.values, solverGrid.candidates)
+            val targetCells: List<Int> = if (scope == FastFillScope.SNYDER_BOX) {
+                val cell = state.selectedCell ?: return
+                SudokuUnits.BOX_CELLS[SudokuUnits.boxOf(cell)].toList()
+            } else {
+                (0 until 81).toList()
+            }
+            val corners = game.current.cornerMarks.toMutableList()
+            var changed = false
+            for (cell in targetCells) {
+                if (game.current.values[cell] == 0) {
+                    val mark = snyderAll[cell]
+                    if (corners[cell] != mark) {
+                        corners[cell] = mark
+                        changed = true
+                    }
+                }
+            }
+            if (changed) {
+                commitBoardMutation(state, game.current.copy(cornerMarks = corners))
+            }
+            return
+        }
+
         val targetCells: List<Int> = when (scope) {
             FastFillScope.ALL -> (0 until 81).toList()
             FastFillScope.ROW -> {
@@ -346,8 +388,8 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
                 val cell = state.selectedCell ?: return
                 SudokuUnits.BOX_CELLS[SudokuUnits.boxOf(cell)].toList()
             }
+            else -> return
         }
-        val solverGrid = game.toSolverGrid()
         val centers = game.current.centerMarks.toMutableList()
         var changed = false
         for (cell in targetCells) {
@@ -456,10 +498,6 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         val centers = cur.centerMarks.toMutableList()
         val suppressed = cur.suppressedCandidates.toMutableList()
 
-        // If the step is an elimination and the affected cells don't have center marks yet,
-        // populate legal center marks on those cells first so the user clearly sees the elimination!
-        val solverGrid = game.toSolverGrid()
-
         step.placement?.let { (cell, digit) ->
             values[cell] = digit
             corners[cell] = 0
@@ -476,8 +514,9 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         for ((cell, elimDigits) in step.eliminations) {
             val elimMask = SudokuUnits.digitsToMask(elimDigits)
             suppressed[cell] = suppressed[cell] or elimMask
-            val baseCenter = if (centers[cell] == 0) solverGrid.candidates[cell] else centers[cell]
-            centers[cell] = baseCenter and elimMask.inv()
+            if (centers[cell] != 0) {
+                centers[cell] = centers[cell] and elimMask.inv()
+            }
             corners[cell] = corners[cell] and elimMask.inv()
         }
 
@@ -544,23 +583,19 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
                 PuzzleGenerator.generateDrill(technique)
             }
             val step = drill.expectedStep
-            val showMarksByDefault = technique !in setOf(
-                Technique.FULL_HOUSE,
-                Technique.HIDDEN_SINGLE_BOX,
-                Technique.HIDDEN_SINGLE_LINE
-            )
+            val defaultMode = settings.value.drillNotationMode
             _activeDrill.value = DrillUiState(
                 drill = drill,
                 activeStep = step,
                 lockedToActiveStep = false,
-                showCandidates = showMarksByDefault,
+                notationMode = defaultMode,
                 isMixedMode = isMixed,
                 mixedPool = mixedPool,
                 currentValues = drill.initialValues.toList(),
                 currentCandidates = drill.initialCandidates.toList(),
                 remainingEliminations = step.eliminations.mapValues { it.value.toSet() },
                 selectedCell = null,
-                highlightedDigit = if (showMarksByDefault) step.focusDigits.firstOrNull() else null,
+                highlightedDigit = if (defaultMode != NotationMode.OFF) step.focusDigits.firstOrNull() else null,
                 hintLevel = 0,
                 feedback = null,
                 completed = false,
@@ -572,9 +607,15 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun toggleDrillCandidates() {
+    fun cycleDrillNotationMode() {
         _activeDrill.update { state ->
-            state?.copy(showCandidates = !state.showCandidates)
+            state ?: return@update null
+            val next = when (state.notationMode) {
+                NotationMode.OFF -> NotationMode.SNYDER
+                NotationMode.SNYDER -> NotationMode.FULL
+                NotationMode.FULL -> NotationMode.OFF
+            }
+            state.copy(notationMode = next)
         }
     }
 
@@ -767,7 +808,6 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         val nextLevel = (state.hintLevel + 1).coerceAtMost(2)
         _activeDrill.value = state.copy(
             hintLevel = nextLevel,
-            showCandidates = if (nextLevel >= 2 && !state.activeStep.isPlacement) true else state.showCandidates,
             highlightedDigit = state.activeStep.focusDigits.firstOrNull()
         )
     }
@@ -948,5 +988,9 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setAllowUniqueRectangle(enabled: Boolean) {
         viewModelScope.launch { repository.updateSettings { it.copy(allowUniqueRectangle = enabled) } }
+    }
+
+    fun setDrillNotationMode(mode: NotationMode) {
+        viewModelScope.launch { repository.updateSettings { it.copy(drillNotationMode = mode) } }
     }
 }

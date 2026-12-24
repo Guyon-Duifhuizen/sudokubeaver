@@ -220,7 +220,7 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
                         onBack = { navController.popBackStack() },
                         onCellClick = viewModel::selectDrillCell,
                         onDigitAction = viewModel::onDrillDigitAction,
-                        onToggleMarks = viewModel::toggleDrillCandidates,
+                        onCycleNotation = viewModel::cycleDrillNotationMode,
                         onHintClick = viewModel::advanceDrillHint,
                         onRevealClick = viewModel::revealDrillSolution,
                         onNextDrill = viewModel::nextDrill
@@ -235,6 +235,7 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
             settings = settings,
             onThemeModeChange = viewModel::setThemeMode,
             onDynamicColorChange = viewModel::setDynamicColor,
+            onDrillNotationModeChange = viewModel::setDrillNotationMode,
             onAutoRemoveMarksChange = viewModel::setAutoRemoveMarks,
             onHighlightConflictsChange = viewModel::setHighlightConflicts,
             onAllowUniqueRectangleChange = viewModel::setAllowUniqueRectangle,

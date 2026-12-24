@@ -151,10 +151,18 @@ data class TechniqueStats(
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 @Serializable
+enum class NotationMode(val shortLabel: String, val description: String) {
+    OFF("Clean", "No automatic marks — pure scanning."),
+    SNYDER("Snyder", "Only mark a digit when it has 2 spots in a box."),
+    FULL("All Notes", "Show every legal candidate in empty cells.")
+}
+
+@Serializable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val useDynamicColor: Boolean = false,
     val autoRemoveMarks: Boolean = true,
     val highlightConflicts: Boolean = false,
-    val allowUniqueRectangle: Boolean = true
+    val allowUniqueRectangle: Boolean = true,
+    val drillNotationMode: NotationMode = NotationMode.SNYDER
 )

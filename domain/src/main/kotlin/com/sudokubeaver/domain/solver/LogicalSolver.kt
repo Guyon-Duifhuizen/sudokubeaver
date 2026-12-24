@@ -83,8 +83,8 @@ object LogicalSolver {
                                 patternCells = setOf(emptyCell),
                                 placement = emptyCell to digit,
                                 nudgeRegionCells = house.cells.toSet(),
-                                nudgeText = "Look for a Full House (last remaining digit) in ${house.displayName}.",
-                                explanation = "${house.displayName} has eight digits already placed, leaving only ${cellName(emptyCell)} empty. The sole missing digit $digit must go there."
+                                nudgeText = "${house.displayName} has only 1 empty cell left.",
+                                explanation = "${house.displayName} already has 8 digits filled, so ${cellName(emptyCell)} must be $digit."
                             )
                         )
                         if (results.size >= limit) return results
@@ -113,8 +113,8 @@ object LogicalSolver {
                                     patternCells = setOf(target),
                                     placement = target to d,
                                     nudgeRegionCells = cells.toSet(),
-                                    nudgeText = "Try looking for a Hidden Single on digit $d inside ${boxName(b)}.",
-                                    explanation = "Inside ${boxName(b)}, digit $d can only fit in ${cellName(target)} because every other open cell in the box is blocked. Therefore ${cellName(target)} must be $d."
+                                    nudgeText = "Check where digit $d can go inside ${boxName(b)}.",
+                                    explanation = "In ${boxName(b)}, digit $d only fits in ${cellName(target)} — every other empty cell in the box is blocked."
                                 )
                             )
                             if (results.size >= limit) return results
@@ -144,8 +144,8 @@ object LogicalSolver {
                                     patternCells = setOf(target),
                                     placement = target to d,
                                     nudgeRegionCells = cells.toSet(),
-                                    nudgeText = "Try looking for a Hidden Single on digit $d in ${rowName(r)}.",
-                                    explanation = "In ${rowName(r)}, ${cellName(target)} is the only remaining cell that can legally hold digit $d. All other empty cells in the row see $d elsewhere, so ${cellName(target)} = $d."
+                                    nudgeText = "Check where digit $d can go in ${rowName(r)}.",
+                                    explanation = "In ${rowName(r)}, digit $d only fits in ${cellName(target)} — all other empty spots in that row are blocked."
                                 )
                             )
                             if (results.size >= limit) return results
@@ -172,8 +172,8 @@ object LogicalSolver {
                                     patternCells = setOf(target),
                                     placement = target to d,
                                     nudgeRegionCells = cells.toSet(),
-                                    nudgeText = "Try looking for a Hidden Single on digit $d in ${colName(c)}.",
-                                    explanation = "In ${colName(c)}, ${cellName(target)} is the only remaining cell that can legally hold digit $d. No other spot in the column allows $d, so ${cellName(target)} = $d."
+                                    nudgeText = "Check where digit $d can go in ${colName(c)}.",
+                                    explanation = "In ${colName(c)}, digit $d only fits in ${cellName(target)} — all other empty spots in that column are blocked."
                                 )
                             )
                             if (results.size >= limit) return results
@@ -192,8 +192,8 @@ object LogicalSolver {
                                 patternCells = setOf(cell),
                                 placement = cell to d,
                                 nudgeRegionCells = BOX_CELLS[boxOf(cell)].toSet(),
-                                nudgeText = "Look for a Naked Single inside ${boxName(boxOf(cell))} (${rowName(rowOf(cell))}).",
-                                explanation = "Every digit except $d is already eliminated from ${cellName(cell)} by its row, column, and box peers. That leaves $d as the only legal value for ${cellName(cell)}."
+                                nudgeText = "One cell in ${boxName(boxOf(cell))} (${rowName(rowOf(cell))}) only has 1 digit left.",
+                                explanation = "All other digits already appear in ${cellName(cell)}'s row, column, or box, leaving $d as the only choice."
                             )
                         )
                         if (results.size >= limit) return results
@@ -303,8 +303,8 @@ object LogicalSolver {
                     patternCells = setOf(emptyCell),
                     placement = emptyCell to digit,
                     nudgeRegionCells = house.cells.toSet(),
-                    nudgeText = "Look for a Full House (last remaining digit) in ${house.displayName}.",
-                    explanation = "${house.displayName} has eight digits already placed, leaving only ${cellName(emptyCell)} empty. The sole missing digit $digit must go there."
+                    nudgeText = "${house.displayName} has only 1 empty cell left.",
+                    explanation = "${house.displayName} already has 8 digits filled, so ${cellName(emptyCell)} must be $digit."
                 )
             }
         }
@@ -331,8 +331,8 @@ object LogicalSolver {
                         patternCells = setOf(target),
                         placement = target to d,
                         nudgeRegionCells = cells.toSet(),
-                        nudgeText = "Try looking for a Hidden Single on digit $d inside ${boxName(b)}.",
-                        explanation = "Inside ${boxName(b)}, digit $d can only fit in ${cellName(target)} because every other open cell in the box is blocked. Therefore ${cellName(target)} must be $d."
+                        nudgeText = "Check where digit $d can go inside ${boxName(b)}.",
+                        explanation = "In ${boxName(b)}, digit $d only fits in ${cellName(target)} — every other empty cell in the box is blocked."
                     )
                 }
             }
@@ -360,8 +360,8 @@ object LogicalSolver {
                         patternCells = setOf(target),
                         placement = target to d,
                         nudgeRegionCells = cells.toSet(),
-                        nudgeText = "Try looking for a Hidden Single on digit $d in ${rowName(r)}.",
-                        explanation = "In ${rowName(r)}, ${cellName(target)} is the only remaining cell that can legally hold digit $d. All other empty cells in the row see $d elsewhere, so ${cellName(target)} = $d."
+                        nudgeText = "Check where digit $d can go in ${rowName(r)}.",
+                        explanation = "In ${rowName(r)}, digit $d only fits in ${cellName(target)} — all other empty spots in that row are blocked."
                     )
                 }
             }
@@ -385,8 +385,8 @@ object LogicalSolver {
                         patternCells = setOf(target),
                         placement = target to d,
                         nudgeRegionCells = cells.toSet(),
-                        nudgeText = "Try looking for a Hidden Single on digit $d in ${colName(c)}.",
-                        explanation = "In ${colName(c)}, ${cellName(target)} is the only remaining cell that can legally hold digit $d. No other spot in the column allows $d, so ${cellName(target)} = $d."
+                        nudgeText = "Check where digit $d can go in ${colName(c)}.",
+                        explanation = "In ${colName(c)}, digit $d only fits in ${cellName(target)} — all other empty spots in that column are blocked."
                     )
                 }
             }
@@ -404,8 +404,8 @@ object LogicalSolver {
                     patternCells = setOf(cell),
                     placement = cell to d,
                     nudgeRegionCells = BOX_CELLS[boxOf(cell)].toSet(),
-                    nudgeText = "Look for a Naked Single inside ${boxName(boxOf(cell))} (${rowName(rowOf(cell))}).",
-                    explanation = "Every digit except $d is already eliminated from ${cellName(cell)} by its row, column, and box peers. That leaves $d as the only legal value for ${cellName(cell)}."
+                    nudgeText = "One cell in ${boxName(boxOf(cell))} (${rowName(rowOf(cell))}) only has 1 digit left.",
+                    explanation = "All other digits already appear in ${cellName(cell)}'s row, column, or box, leaving $d as the only choice."
                 )
             }
         }
@@ -429,15 +429,14 @@ object LogicalSolver {
                         .filter { boxOf(it) != b && grid.values[it] == 0 && hasDigit(grid.candidates[it], d) }
                         .associateWith { setOf(d) }
                     if (elims.isNotEmpty()) {
-                        val kind = if (spots.size == 2) "Pointing Pair" else "Pointing Triple"
                         return LogicalStep(
                             technique = Technique.POINTING_PAIR_TRIPLE,
                             focusDigits = setOf(d),
                             patternCells = spots.toSet(),
                             eliminations = elims,
                             nudgeRegionCells = BOX_CELLS[b].toSet(),
-                            nudgeText = "Look for a $kind on digit $d in ${boxName(b)} pointing along ${rowName(r)}.",
-                            explanation = "All candidates for $d inside ${boxName(b)} lie on ${rowName(r)} (${cellsLabel(spots)}), so ${boxName(b)} must place its $d there. That eliminates $d from the rest of ${rowName(r)} (${cellsLabel(elims.keys)})."
+                            nudgeText = "Check where digit $d can go inside ${boxName(b)} — all its spots line up in ${rowName(r)}.",
+                            explanation = "In ${boxName(b)}, digit $d only fits in ${rowName(r)} (${cellsLabel(spots)}). Because $d must be in one of those spots, remove $d from the rest of ${rowName(r)} (${cellsLabel(elims.keys)})."
                         )
                     }
                 }
@@ -449,15 +448,14 @@ object LogicalSolver {
                         .filter { boxOf(it) != b && grid.values[it] == 0 && hasDigit(grid.candidates[it], d) }
                         .associateWith { setOf(d) }
                     if (elims.isNotEmpty()) {
-                        val kind = if (spots.size == 2) "Pointing Pair" else "Pointing Triple"
                         return LogicalStep(
                             technique = Technique.POINTING_PAIR_TRIPLE,
                             focusDigits = setOf(d),
                             patternCells = spots.toSet(),
                             eliminations = elims,
                             nudgeRegionCells = BOX_CELLS[b].toSet(),
-                            nudgeText = "Look for a $kind on digit $d in ${boxName(b)} pointing down ${colName(c)}.",
-                            explanation = "All candidates for $d inside ${boxName(b)} lie on ${colName(c)} (${cellsLabel(spots)}), locking $d to that segment. That eliminates $d from the rest of ${colName(c)} (${cellsLabel(elims.keys)})."
+                            nudgeText = "Check where digit $d can go inside ${boxName(b)} — all its spots line up in ${colName(c)}.",
+                            explanation = "In ${boxName(b)}, digit $d only fits in ${colName(c)} (${cellsLabel(spots)}). Because $d must be in one of those spots, remove $d from the rest of ${colName(c)} (${cellsLabel(elims.keys)})."
                         )
                     }
                 }
@@ -484,8 +482,8 @@ object LogicalSolver {
                             patternCells = spots.toSet(),
                             eliminations = elims,
                             nudgeRegionCells = ROW_CELLS[r].toSet(),
-                            nudgeText = "Try looking for Claiming (Box-Line Reduction) on digit $d in ${rowName(r)}.",
-                            explanation = "In ${rowName(r)}, digit $d is confined strictly to ${boxName(b)} (${cellsLabel(spots)}). Because ${rowName(r)} must place $d inside ${boxName(b)}, remove $d from the rest of ${boxName(b)} (${cellsLabel(elims.keys)})."
+                            nudgeText = "Check where digit $d can go in ${rowName(r)} — it only fits inside ${boxName(b)}.",
+                            explanation = "In ${rowName(r)}, digit $d can only go inside ${boxName(b)} (${cellsLabel(spots)}). Since ${rowName(r)} needs $d there, remove $d from the rest of ${boxName(b)} (${cellsLabel(elims.keys)})."
                         )
                     }
                 }
@@ -508,8 +506,8 @@ object LogicalSolver {
                             patternCells = spots.toSet(),
                             eliminations = elims,
                             nudgeRegionCells = COL_CELLS[c].toSet(),
-                            nudgeText = "Try looking for Claiming (Box-Line Reduction) on digit $d in ${colName(c)}.",
-                            explanation = "In ${colName(c)}, digit $d is confined strictly to ${boxName(b)} (${cellsLabel(spots)}). Since ${colName(c)} claims $d inside ${boxName(b)}, eliminate $d from all other cells in ${boxName(b)} (${cellsLabel(elims.keys)})."
+                            nudgeText = "Check where digit $d can go in ${colName(c)} — it only fits inside ${boxName(b)}.",
+                            explanation = "In ${colName(c)}, digit $d can only go inside ${boxName(b)} (${cellsLabel(spots)}). Since ${colName(c)} needs $d there, remove $d from the rest of ${boxName(b)} (${cellsLabel(elims.keys)})."
                         )
                     }
                 }
@@ -619,15 +617,14 @@ object LogicalSolver {
             }
         }
 
-        val kind = if (subset.size == 2) "Locked Pair" else "Locked Triple"
         return LogicalStep(
             technique = Technique.LOCKED_PAIR_TRIPLE,
             focusDigits = digits,
             patternCells = subset,
             eliminations = allElims,
             nudgeRegionCells = (BOX_CELLS[box].toSet() intersect lineSet),
-            nudgeText = "Look for a $kind on digits ${digitsLabel(digits)} where ${boxName(box)} meets $lineLabel.",
-            explanation = "Cells ${cellsLabel(subset)} share only {${digitsLabel(digits)}} and sit at the intersection of ${boxName(box)} and $lineLabel. Those digits can be removed from every other cell in both ${boxName(box)} and $lineLabel."
+            nudgeText = "Look at ${cellsLabel(subset)} where ${boxName(box)} meets $lineLabel — they only allow ${digitsLabel(digits)}.",
+            explanation = "${cellsLabel(subset)} can only be ${digitsLabel(digits)}, and they sit in both ${boxName(box)} and $lineLabel. Remove ${digitsLabel(digits)} from every other cell in ${boxName(box)} and $lineLabel."
         )
     }
 
@@ -655,8 +652,8 @@ object LogicalSolver {
                             patternCells = setOf(c1, c2),
                             eliminations = elims,
                             nudgeRegionCells = house.cells.toSet(),
-                            nudgeText = "Look for a Naked Pair on digits ${digitsLabel(digits)} in ${house.displayName}.",
-                            explanation = "${cellName(c1)} and ${cellName(c2)} in ${house.displayName} can only contain {${digitsLabel(digits)}}, so those two digits are reserved for them. Eliminate ${digitsLabel(digits)} from the remaining cells of ${house.displayName}."
+                            nudgeText = "Two cells in ${house.displayName} share the same 2 options (${digitsLabel(digits)}).",
+                            explanation = "${cellName(c1)} and ${cellName(c2)} can only be ${digitsLabel(digits)}. Since those two cells take both digits, remove ${digitsLabel(digits)} from the rest of ${house.displayName}."
                         )
                     }
                 }
@@ -691,8 +688,8 @@ object LogicalSolver {
                             patternCells = p1.toSet(),
                             eliminations = elims,
                             nudgeRegionCells = house.cells.toSet(),
-                            nudgeText = "Look for a Hidden Pair on digits $d1 and $d2 in ${house.displayName}.",
-                            explanation = "Inside ${house.displayName}, digits $d1 and $d2 can only appear in ${cellsLabel(p1)}. Because both digits must occupy those two cells, all other candidates can be cleared from ${cellsLabel(p1)}."
+                            nudgeText = "In ${house.displayName}, digits $d1 and $d2 only fit in the same 2 cells.",
+                            explanation = "In ${house.displayName}, $d1 and $d2 can only go in ${cellsLabel(p1)}. Because both digits must occupy those two cells, clear every other option from them."
                         )
                     }
                 }
@@ -727,8 +724,8 @@ object LogicalSolver {
                                 patternCells = subset,
                                 eliminations = elims,
                                 nudgeRegionCells = house.cells.toSet(),
-                                nudgeText = "Look for a Naked Triple on digits ${digitsLabel(digits)} in ${house.displayName}.",
-                                explanation = "Cells ${cellsLabel(subset)} in ${house.displayName} contain candidates drawn exclusively from {${digitsLabel(digits)}}. Those three digits must fill those three cells, eliminating them from the rest of ${house.displayName}."
+                                nudgeText = "Three cells in ${house.displayName} only use digits ${digitsLabel(digits)}.",
+                                explanation = "${cellsLabel(subset)} in ${house.displayName} can only hold ${digitsLabel(digits)}. Those three digits must fill those three cells, so remove them from the rest of ${house.displayName}."
                             )
                         }
                     }
@@ -769,8 +766,8 @@ object LogicalSolver {
                                 patternCells = unionCells,
                                 eliminations = elims,
                                 nudgeRegionCells = house.cells.toSet(),
-                                nudgeText = "Look for a Hidden Triple on digits ${digitsLabel(digits)} in ${house.displayName}.",
-                                explanation = "In ${house.displayName}, digits {${digitsLabel(digits)}} are restricted exclusively to ${cellsLabel(unionCells)}. Any other candidate inside those three cells can be eliminated."
+                                nudgeText = "In ${house.displayName}, digits ${digitsLabel(digits)} only fit in the same 3 cells.",
+                                explanation = "In ${house.displayName}, ${digitsLabel(digits)} can only go in ${cellsLabel(unionCells)}. Clear any other options from those three cells."
                             )
                         }
                     }
@@ -822,8 +819,8 @@ object LogicalSolver {
                                 patternCells = corners,
                                 eliminations = elims,
                                 nudgeRegionCells = (ROW_CELLS[r1].toSet() union ROW_CELLS[r2].toSet()),
-                                nudgeText = "Look for an X-Wing on digit $d across ${rowName(r1)} and ${rowName(r2)}.",
-                                explanation = "In ${rowName(r1)} and ${rowName(r2)}, digit $d only appears in ${colName(c1)} and ${colName(c2)}. That locks $d into two diagonal corners, eliminating $d from all other rows in ${colName(c1)} and ${colName(c2)}."
+                                nudgeText = "Digit $d only has 2 spots in ${rowName(r1)} and 2 spots in ${rowName(r2)}.",
+                                explanation = "In ${rowName(r1)} and ${rowName(r2)}, digit $d only fits in ${colName(c1)} and ${colName(c2)}. That locks $d into two opposite corners, so remove $d from all other cells in ${colName(c1)} and ${colName(c2)}."
                             )
                         }
                     }
@@ -865,8 +862,8 @@ object LogicalSolver {
                                 patternCells = corners,
                                 eliminations = elims,
                                 nudgeRegionCells = (COL_CELLS[c1].toSet() union COL_CELLS[c2].toSet()),
-                                nudgeText = "Look for an X-Wing on digit $d across ${colName(c1)} and ${colName(c2)}.",
-                                explanation = "In ${colName(c1)} and ${colName(c2)}, digit $d only appears in ${rowName(r1)} and ${rowName(r2)}. That locks $d into two opposite corners, eliminating $d from all other columns in ${rowName(r1)} and ${rowName(r2)}."
+                                nudgeText = "Digit $d only has 2 spots in ${colName(c1)} and 2 spots in ${colName(c2)}.",
+                                explanation = "In ${colName(c1)} and ${colName(c2)}, digit $d only fits in ${rowName(r1)} and ${rowName(r2)}. That locks $d into two opposite corners, so remove $d from all other cells in ${rowName(r1)} and ${rowName(r2)}."
                             )
                         }
                     }
@@ -917,8 +914,8 @@ object LogicalSolver {
                             secondaryCells = setOf(base1, base2),
                             eliminations = elims,
                             nudgeRegionCells = (ROW_CELLS[r1].toSet() union ROW_CELLS[r2].toSet()),
-                            nudgeText = "Look for a Skyscraper on digit $d built on ${rowName(r1)} and ${rowName(r2)}.",
-                            explanation = "Digit $d has only two spots in ${rowName(r1)} and ${rowName(r2)}, sharing a base in ${colName(baseCol)}. Because both base cells can't hold $d, at least one roof (${cellName(roof1)} or ${cellName(roof2)}) must be $d—eliminating $d from ${cellsLabel(elims.keys)}."
+                            nudgeText = "Check digit $d in ${rowName(r1)} and ${rowName(r2)} — each has 2 spots lining up in ${colName(baseCol)}.",
+                            explanation = "Digit $d has 2 spots in ${rowName(r1)} and ${rowName(r2)} sharing ${colName(baseCol)}. Both cells in ${colName(baseCol)} can't be $d, so either ${cellName(roof1)} or ${cellName(roof2)} must be $d — removing $d from ${cellsLabel(elims.keys)}."
                         )
                     }
                 }
@@ -963,8 +960,8 @@ object LogicalSolver {
                             secondaryCells = setOf(base1, base2),
                             eliminations = elims,
                             nudgeRegionCells = (COL_CELLS[c1].toSet() union COL_CELLS[c2].toSet()),
-                            nudgeText = "Look for a Skyscraper on digit $d built on ${colName(c1)} and ${colName(c2)}.",
-                            explanation = "Digit $d has only two spots in ${colName(c1)} and ${colName(c2)}, sharing a base in ${rowName(baseRow)}. At least one roof (${cellName(roof1)} or ${cellName(roof2)}) must hold $d, eliminating $d from ${cellsLabel(elims.keys)}."
+                            nudgeText = "Check digit $d in ${colName(c1)} and ${colName(c2)} — each has 2 spots lining up in ${rowName(baseRow)}.",
+                            explanation = "Digit $d has 2 spots in ${colName(c1)} and ${colName(c2)} sharing ${rowName(baseRow)}. Both cells in ${rowName(baseRow)} can't be $d, so either ${cellName(roof1)} or ${cellName(roof2)} must be $d — removing $d from ${cellsLabel(elims.keys)}."
                         )
                     }
                 }
@@ -1013,8 +1010,8 @@ object LogicalSolver {
                                     secondaryCells = setOf(rIn, cIn),
                                     eliminations = elims,
                                     nudgeRegionCells = (BOX_CELLS[pivotBox].toSet() union ROW_CELLS[r].toSet() union COL_CELLS[c].toSet()),
-                                    nudgeText = "Look for a Two-String Kite on digit $d linking ${rowName(r)} and ${colName(c)} through ${boxName(pivotBox)}.",
-                                    explanation = "The 2-spot ${rowName(r)} and 2-spot ${colName(c)} for digit $d both meet inside ${boxName(pivotBox)} (${cellName(rIn)}, ${cellName(cIn)}). Since both inner ends can't be $d, at least one outer tip (${cellName(rEnd)} or ${cellName(cEnd)}) must be $d—eliminating $d from ${cellsLabel(elims.keys)}."
+                                    nudgeText = "Check digit $d in ${rowName(r)} and ${colName(c)} — each has 2 spots meeting inside ${boxName(pivotBox)}.",
+                                    explanation = "${rowName(r)} and ${colName(c)} each have 2 spots for $d, meeting in ${boxName(pivotBox)} (${cellName(rIn)}, ${cellName(cIn)}). Both inner spots can't be $d, so either ${cellName(rEnd)} or ${cellName(cEnd)} must be $d — removing $d from ${cellsLabel(elims.keys)}."
                                 )
                             }
                         }
@@ -1064,8 +1061,8 @@ object LogicalSolver {
                             secondaryCells = setOf(pivot),
                             eliminations = elims,
                             nudgeRegionCells = BOX_CELLS[boxOf(pivot)].toSet(),
-                            nudgeText = "Look for a Y-Wing (XY-Wing) pivoting in ${boxName(boxOf(pivot))} eliminating digit $z.",
-                            explanation = "Pivot ${cellName(pivot)} {${digitsLabel(pivotDigits)}} sees pincers ${cellName(p1)} {${digitsLabel(maskToDigits(m1))}} and ${cellName(p2)} {${digitsLabel(maskToDigits(m2))}}. Whichever digit goes in ${cellName(pivot)}, one of the two pincers is forced to be $z, eliminating $z from ${cellsLabel(elims.keys)}."
+                            nudgeText = "Look for a 2-option hinge cell in ${boxName(boxOf(pivot))} connecting two wings to remove $z.",
+                            explanation = "${cellName(pivot)} (${digitsLabel(pivotDigits)}) sees ${cellName(p1)} (${digitsLabel(maskToDigits(m1))}) and ${cellName(p2)} (${digitsLabel(maskToDigits(m2))}). Whichever digit goes in ${cellName(pivot)}, one of the other two cells must be $z — so remove $z from ${cellsLabel(elims.keys)}."
                         )
                     }
                 }
@@ -1121,8 +1118,8 @@ object LogicalSolver {
                                     patternCells = pattern,
                                     eliminations = elims,
                                     nudgeRegionCells = rows.flatMap { ROW_CELLS[it].toList() }.toSet(),
-                                    nudgeText = "Look for a Swordfish on digit $d across Rows ${rList.joinToString(", ") { (it + 1).toString() }}.",
-                                    explanation = "Across Rows ${rList.joinToString(", ") { (it + 1).toString() }}, digit $d is confined strictly to Columns ${cList.joinToString(", ") { (it + 1).toString() }}. Those three rows consume all three copies of $d in those columns, eliminating $d from ${cellsLabel(elims.keys)}."
+                                    nudgeText = "Check digit $d across Rows ${rList.joinToString(", ") { (it + 1).toString() }} — it only fits in 3 columns.",
+                                    explanation = "In Rows ${rList.joinToString(", ") { (it + 1).toString() }}, digit $d only fits in Columns ${cList.joinToString(", ") { (it + 1).toString() }}. Those 3 rows use up all 3 copies of $d in those columns, so remove $d from ${cellsLabel(elims.keys)}."
                                 )
                             }
                         }
@@ -1175,8 +1172,8 @@ object LogicalSolver {
                                     patternCells = pattern,
                                     eliminations = elims,
                                     nudgeRegionCells = cols.flatMap { COL_CELLS[it].toList() }.toSet(),
-                                    nudgeText = "Look for a Swordfish on digit $d across Columns ${cList.joinToString(", ") { (it + 1).toString() }}.",
-                                    explanation = "Across Columns ${cList.joinToString(", ") { (it + 1).toString() }}, digit $d is confined strictly to Rows ${rList.joinToString(", ") { (it + 1).toString() }}. Those three columns lock $d out of all other cells in those rows (${cellsLabel(elims.keys)})."
+                                    nudgeText = "Check digit $d across Columns ${cList.joinToString(", ") { (it + 1).toString() }} — it only fits in 3 rows.",
+                                    explanation = "In Columns ${cList.joinToString(", ") { (it + 1).toString() }}, digit $d only fits in Rows ${rList.joinToString(", ") { (it + 1).toString() }}. Those 3 columns use up all 3 copies of $d in those rows, so remove $d from ${cellsLabel(elims.keys)}."
                                 )
                             }
                         }
@@ -1223,8 +1220,8 @@ object LogicalSolver {
                             secondaryCells = setOf(pivot),
                             eliminations = elims,
                             nudgeRegionCells = BOX_CELLS[boxOf(pivot)].toSet(),
-                            nudgeText = "Look for an XYZ-Wing pivoting in ${boxName(boxOf(pivot))} eliminating digit $z.",
-                            explanation = "Trivalue pivot ${cellName(pivot)} {${digitsLabel(digits)}} sees pincers ${cellName(p1)} {${digitsLabel(maskToDigits(m1))}} and ${cellName(p2)} {${digitsLabel(maskToDigits(m2))}}. Every choice forces $z into one of those three cells, eliminating $z from common peers (${cellsLabel(elims.keys)})."
+                            nudgeText = "Look for a 3-option cell in ${boxName(boxOf(pivot))} linked to two 2-option cells to remove $z.",
+                            explanation = "${cellName(pivot)} (${digitsLabel(digits)}) sees ${cellName(p1)} (${digitsLabel(maskToDigits(m1))}) and ${cellName(p2)} (${digitsLabel(maskToDigits(m2))}). No matter which digit goes in ${cellName(pivot)}, one of those three cells must be $z — so remove $z from ${cellsLabel(elims.keys)}."
                         )
                     }
                 }
@@ -1288,8 +1285,8 @@ object LogicalSolver {
                                 secondaryCells = setOf(s1, s2),
                                 eliminations = elims,
                                 nudgeRegionCells = setOf(u, v, s1, s2),
-                                nudgeText = "Look for a W-Wing on bivalue pair {$dA, $dB} bridged by a strong link on $linkDigit in $houseName.",
-                                explanation = "Bivalue cells ${cellName(u)} and ${cellName(v)} both hold {$dA, $dB} and connect to the strong link for $linkDigit in $houseName (${cellName(s1)}–${cellName(s2)}). Both can't be $linkDigit, so at least one must be $elimDigit—eliminating $elimDigit from ${cellsLabel(elims.keys)}."
+                                nudgeText = "Check two matching ($dA/$dB) cells connected by the 2 spots for $linkDigit in $houseName.",
+                                explanation = "${cellName(u)} and ${cellName(v)} can only be $dA or $dB, and both connect to the only 2 spots for $linkDigit in $houseName (${cellName(s1)}, ${cellName(s2)}). They can't both be $linkDigit, so at least one must be $elimDigit — removing $elimDigit from ${cellsLabel(elims.keys)}."
                             )
                         }
                     }
@@ -1355,8 +1352,8 @@ object LogicalSolver {
                         secondaryCells = falseGroup,
                         eliminations = elims,
                         nudgeRegionCells = (groupA union groupB),
-                        nudgeText = "Try Simple Coloring (Color Wrap) on digit $d along its conjugate-pair chain.",
-                        explanation = "Coloring alternating conjugate pairs of digit $d places two same-colored cells in the same house, creating a contradiction. That rules out that entire color group, eliminating $d from ${cellsLabel(falseGroup)}."
+                        nudgeText = "Follow the chain of 2-spot links for digit $d — one color conflicts with itself.",
+                        explanation = "Tracing 2-spot links for $d puts two same-colored cells in the same row, column, or box, which is impossible. So that entire color is ruled out — remove $d from ${cellsLabel(falseGroup)}."
                     )
                 }
 
@@ -1380,8 +1377,8 @@ object LogicalSolver {
                         secondaryCells = groupB,
                         eliminations = trapElims,
                         nudgeRegionCells = allColored,
-                        nudgeText = "Try Simple Coloring (Color Trap) on digit $d—trace its conjugate pairs and look for a cell seeing both colors.",
-                        explanation = "Alternating conjugate pairs of digit $d split into two mutually exclusive color groups; one group must be true. Because ${cellsLabel(trapElims.keys)} sees cells of both colors, digit $d is eliminated there."
+                        nudgeText = "Follow the chain of 2-spot links for digit $d and look for a cell that sees both colors.",
+                        explanation = "Tracing 2-spot links for $d splits the chain into two opposite groups — one group must hold $d. Since ${cellsLabel(trapElims.keys)} sees both groups, remove $d there."
                     )
                 }
             }
@@ -1432,8 +1429,8 @@ object LogicalSolver {
                             secondaryCells = setOf(roof),
                             eliminations = mapOf(roof to pairDigits),
                             nudgeRegionCells = corners.toSet(),
-                            nudgeText = "Look for a Unique Rectangle (Type 1) on pair {${digitsLabel(pairDigits)}} in ${rowName(r1)} and ${rowName(r2)}.",
-                            explanation = "Three corners (${cellsLabel(bivalueCorners)}) across two boxes hold only {${digitsLabel(pairDigits)}}. To avoid an illegal two-solution deadly pattern, ${cellName(roof)} cannot be ${digitsLabel(pairDigits)}, eliminating both there."
+                            nudgeText = "Look at the 4-corner rectangle in ${rowName(r1)} and ${rowName(r2)} sharing (${digitsLabel(pairDigits)}).",
+                            explanation = "Three corners (${cellsLabel(bivalueCorners)}) across two boxes can only be ${digitsLabel(pairDigits)}. If ${cellName(roof)} were also ${digitsLabel(pairDigits)}, the puzzle would have 2 valid solutions — so remove ${digitsLabel(pairDigits)} from ${cellName(roof)}."
                         )
                     }
                 }

@@ -102,4 +102,54 @@ object SudokuUnits {
     fun boxName(box: Int): String = "Box ${box + 1}"
     fun rowName(row: Int): String = "Row ${row + 1}"
     fun colName(col: Int): String = "Column ${col + 1}"
+
+    /**
+     * Computes true Snyder notation corner marks:
+     * For each 3x3 box and each digit 1..9, if the digit has exactly 2 legal spots
+     * inside that box, mark it in those 2 cells. Keeps the grid clean and uncluttered.
+     */
+    fun computeSnyderMarks(values: IntArray, candidates: IntArray): IntArray {
+        val snyder = IntArray(CELL_COUNT)
+        for (b in 0..8) {
+            val boxCells = BOX_CELLS[b]
+            for (d in 1..9) {
+                var first = -1
+                var second = -1
+                var count = 0
+                for (cell in boxCells) {
+                    if (values[cell] == 0 && hasDigit(candidates[cell], d)) {
+                        count++
+                        if (count == 1) first = cell
+                        else if (count == 2) second = cell
+                        else break
+                    }
+                }
+                if (count == 2) {
+                    val bMask = bit(d)
+                    snyder[first] = snyder[first] or bMask
+                    snyder[second] = snyder[second] or bMask
+                }
+            }
+        }
+        return snyder
+    }
+
+    /**
+     * Computes minimal candidate marks for ONLY the cells and focus digits involved in a LogicalStep,
+     * so showing a hint proof never clutters the rest of the board.
+     */
+    fun computeFocusedStepMarks(candidates: IntArray, step: LogicalStep): IntArray {
+        val focused = IntArray(CELL_COUNT)
+        val focusMask = digitsToMask(step.focusDigits)
+        for (cell in step.patternCells) {
+            focused[cell] = candidates[cell] and focusMask
+        }
+        for (cell in step.secondaryCells) {
+            focused[cell] = candidates[cell] and focusMask
+        }
+        for ((cell, elimDigits) in step.eliminations) {
+            focused[cell] = focused[cell] or digitsToMask(elimDigits)
+        }
+        return focused
+    }
 }

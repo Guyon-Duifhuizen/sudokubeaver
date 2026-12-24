@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sudokubeaver.domain.model.AppSettings
+import com.sudokubeaver.domain.model.NotationMode
 import com.sudokubeaver.domain.model.ThemeMode
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,6 +33,7 @@ fun SettingsSheet(
     settings: AppSettings,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
+    onDrillNotationModeChange: (NotationMode) -> Unit,
     onAutoRemoveMarksChange: (Boolean) -> Unit,
     onHighlightConflictsChange: (Boolean) -> Unit,
     onAllowUniqueRectangleChange: (Boolean) -> Unit,
@@ -86,11 +88,39 @@ fun SettingsSheet(
 
             HorizontalDivider()
 
+            // Default Drill Notation Style
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Default Drill Notation", style = MaterialTheme.typography.titleSmall)
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    val modes = listOf(
+                        NotationMode.OFF,
+                        NotationMode.SNYDER,
+                        NotationMode.FULL
+                    )
+                    modes.forEachIndexed { idx, mode ->
+                        SegmentedButton(
+                            selected = settings.drillNotationMode == mode,
+                            onClick = { onDrillNotationModeChange(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size)
+                        ) {
+                            Text(mode.shortLabel)
+                        }
+                    }
+                }
+                Text(
+                    text = settings.drillNotationMode.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            HorizontalDivider()
+
             Text("Board & Solver Preferences", style = MaterialTheme.typography.titleSmall)
 
             SettingsToggleRow(
                 title = "Auto-remove conflicting marks",
-                subtitle = "Clear matching corner and center pencil marks from peers when placing a digit.",
+                subtitle = "Clear matching Snyder and note marks from peers when placing a digit.",
                 checked = settings.autoRemoveMarks,
                 onCheckedChange = onAutoRemoveMarksChange
             )
@@ -104,7 +134,7 @@ fun SettingsSheet(
 
             SettingsToggleRow(
                 title = "Unique Rectangle (Type 1)",
-                subtitle = "Allow uniqueness-based Type 1 deductions in the Smart Hint Coach.",
+                subtitle = "Allow uniqueness-based Type 1 deductions in the Smart Logic Coach.",
                 checked = settings.allowUniqueRectangle,
                 onCheckedChange = onAllowUniqueRectangleChange
             )

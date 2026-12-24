@@ -62,10 +62,39 @@ fun LearnScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Technique Library", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    text = "Concise visual rules and scan cues for all ${Technique.ALL_IN_ORDER.size} pure-logic patterns.",
+                    text = "Plain-English rules and scan cues for all ${Technique.ALL_IN_ORDER.size} pure-logic patterns.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        // Snyder Notation quick guide
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Snyder Notation (Recommended)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = "Only mark a digit inside a 3×3 box when it can go in exactly 2 cells. Your board stays clean: if one spot gets blocked, the other is forced immediately — and two aligned marks point out of the box.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
+                    )
+                    Text(
+                        text = "Tip: Use Snyder mode on the keypad (or Marks → Fill Snyder) in Play, and tap the notation chip in Drills to switch between Clean, Snyder, and All Notes.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
 

@@ -23,12 +23,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sudokubeaver.app.ui.components.SmartHintBottomSheet
+import com.sudokubeaver.app.ui.components.SmartCoachPanel
 import com.sudokubeaver.app.ui.components.SudokuBoardView
 import com.sudokubeaver.app.ui.components.SudokuControlsAndKeypad
 import com.sudokubeaver.app.ui.theme.TabularNumStyle
@@ -36,6 +37,7 @@ import com.sudokubeaver.app.viewmodel.ActiveGameUiState
 import com.sudokubeaver.app.viewmodel.InputMode
 import com.sudokubeaver.app.viewmodel.SudokuViewModel
 import com.sudokubeaver.domain.model.AppSettings
+import com.sudokubeaver.domain.model.SudokuUnits
 import com.sudokubeaver.domain.model.Technique
 import kotlinx.coroutines.delay
 
@@ -82,6 +84,13 @@ fun GameScreen(
     val secondaryCells = if (hint != null && hint.level >= 2) hint.step.secondaryCells else emptySet()
     val eliminations = if (hint != null && hint.level >= 2) hint.step.eliminations else emptyMap()
     val forcedPlacement = if (hint != null && hint.level >= 2) hint.step.placement else null
+    val hintOverlayMarks = remember(hint, game.current.values, game.current.suppressedCandidates) {
+        if (hint != null && hint.level >= 2) {
+            SudokuUnits.computeFocusedStepMarks(game.toSolverGrid().candidates, hint.step).toList()
+        } else {
+            emptyList()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -164,38 +173,39 @@ fun GameScreen(
             secondaryCells = secondaryCells,
             eliminations = eliminations,
             forcedPlacement = forcedPlacement,
+            hintOverlayMarks = hintOverlayMarks,
             onCellClick = onCellClick,
             modifier = Modifier.padding(vertical = 4.dp)
         )
 
-        // Controls & Keypad
-        SudokuControlsAndKeypad(
-            inputMode = uiState.inputMode,
-            values = game.current.values,
-            highlightedDigit = uiState.highlightedDigit,
-            canUndo = game.undoStack.isNotEmpty(),
-            canRedo = game.redoStack.isNotEmpty(),
-            hasSelection = uiState.selectedCell != null,
-            onModeChange = onModeChange,
-            onDigitTap = onDigitTap,
-            onErase = onErase,
-            onUndo = onUndo,
-            onRedo = onRedo,
-            onHintClick = onHintClick,
-            onFastFill = onFastFill,
-            modifier = Modifier.padding(bottom = 6.dp)
-        )
-    }
-
-    // Progressive 3-Level Smart Hint Bottom Sheet
-    if (hint != null) {
-        SmartHintBottomSheet(
-            hintState = hint,
-            onShowProof = onShowProof,
-            onApplyStep = onApplyHint,
-            onDrillTechnique = onDrillTechnique,
-            onDismiss = onDismissHint
-        )
+        // Inline Smart Coach Panel (when hint is open) OR Controls & Keypad
+        if (hint != null) {
+            SmartCoachPanel(
+                hintState = hint,
+                onShowProof = onShowProof,
+                onApplyStep = onApplyHint,
+                onDrillTechnique = onDrillTechnique,
+                onDismiss = onDismissHint,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        } else {
+            SudokuControlsAndKeypad(
+                inputMode = uiState.inputMode,
+                values = game.current.values,
+                highlightedDigit = uiState.highlightedDigit,
+                canUndo = game.undoStack.isNotEmpty(),
+                canRedo = game.redoStack.isNotEmpty(),
+                hasSelection = uiState.selectedCell != null,
+                onModeChange = onModeChange,
+                onDigitTap = onDigitTap,
+                onErase = onErase,
+                onUndo = onUndo,
+                onRedo = onRedo,
+                onHintClick = onHintClick,
+                onFastFill = onFastFill,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        }
     }
 
     // Solved celebration dialog

@@ -63,6 +63,7 @@ fun SudokuBoardView(
     secondaryCells: Set<Int> = emptySet(),
     eliminations: Map<Int, Set<Int>> = emptyMap(),
     forcedPlacement: Pair<Int, Int>? = null,
+    hintOverlayMarks: List<Int> = emptyList(),
     onCellClick: (Int) -> Unit
 ) {
     val boardColors = LocalSudokuBoardColors.current
@@ -173,7 +174,8 @@ fun SudokuBoardView(
                                     )
                                 }
                                 else -> {
-                                    val cornerMask = cornerMarks[idx]
+                                    val overlayMask = hintOverlayMarks.getOrElse(idx) { 0 }
+                                    val cornerMask = cornerMarks[idx] or overlayMask
                                     val centerMask = centerMarks[idx] or SudokuUnits.digitsToMask(elimDigitsForCell)
                                     if (cornerMask != 0 || centerMask != 0) {
                                         FixedSlotMarksOverlay(

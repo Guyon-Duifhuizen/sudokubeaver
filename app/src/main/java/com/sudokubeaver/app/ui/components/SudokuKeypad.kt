@@ -91,14 +91,14 @@ fun SudokuControlsAndKeypad(
                 modifier = Modifier.weight(1f)
             )
             ModePillButton(
-                label = "Corner",
+                label = "Snyder",
                 icon = Icons.Rounded.GridOn,
                 selected = inputMode == InputMode.CORNER,
                 onClick = { onModeChange(InputMode.CORNER) },
                 modifier = Modifier.weight(1f)
             )
             ModePillButton(
-                label = "Center",
+                label = "All Notes",
                 icon = Icons.Rounded.BorderInner,
                 selected = inputMode == InputMode.CENTER,
                 onClick = { onModeChange(InputMode.CENTER) },
@@ -136,7 +136,7 @@ fun SudokuControlsAndKeypad(
             Box(modifier = Modifier.weight(1f)) {
                 CompactActionButton(
                     icon = Icons.Rounded.AutoAwesome,
-                    label = "Fill",
+                    label = "Marks",
                     enabled = true,
                     onClick = { showFillMenu = true },
                     modifier = Modifier.fillMaxWidth()
@@ -146,23 +146,23 @@ fun SudokuControlsAndKeypad(
                     onDismissRequest = { showFillMenu = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Fill Selected Row") },
+                        text = { Text("Fill Snyder (Selected Box)") },
                         enabled = hasSelection,
                         onClick = {
                             showFillMenu = false
-                            onFastFill(SudokuViewModel.FastFillScope.ROW)
+                            onFastFill(SudokuViewModel.FastFillScope.SNYDER_BOX)
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Fill Selected Column") },
-                        enabled = hasSelection,
+                        text = { Text("Fill Snyder (Whole Board)") },
                         onClick = {
                             showFillMenu = false
-                            onFastFill(SudokuViewModel.FastFillScope.COL)
+                            onFastFill(SudokuViewModel.FastFillScope.SNYDER_ALL)
                         }
                     )
+                    androidx.compose.material3.HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text("Fill Selected Box") },
+                        text = { Text("Fill All Notes (Box)") },
                         enabled = hasSelection,
                         onClick = {
                             showFillMenu = false
@@ -170,10 +170,34 @@ fun SudokuControlsAndKeypad(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Fill All Candidates") },
+                        text = { Text("Fill All Notes (Row)") },
+                        enabled = hasSelection,
+                        onClick = {
+                            showFillMenu = false
+                            onFastFill(SudokuViewModel.FastFillScope.ROW)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Fill All Notes (Column)") },
+                        enabled = hasSelection,
+                        onClick = {
+                            showFillMenu = false
+                            onFastFill(SudokuViewModel.FastFillScope.COL)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Fill All Notes (Board)") },
                         onClick = {
                             showFillMenu = false
                             onFastFill(SudokuViewModel.FastFillScope.ALL)
+                        }
+                    )
+                    androidx.compose.material3.HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Clear All Notes") },
+                        onClick = {
+                            showFillMenu = false
+                            onFastFill(SudokuViewModel.FastFillScope.CLEAR_ALL)
                         }
                     )
                 }
