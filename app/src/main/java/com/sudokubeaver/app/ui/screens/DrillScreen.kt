@@ -13,11 +13,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,12 +43,13 @@ fun DrillScreen(
     onBack: () -> Unit,
     onCellClick: (Int) -> Unit,
     onDigitAction: (Int) -> Unit,
+    onToggleMarks: () -> Unit,
     onHintClick: () -> Unit,
     onRevealClick: () -> Unit,
     onNextDrill: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val step = uiState.drill.expectedStep
+    val step = uiState.activeStep
     val isPlacement = step.isPlacement
 
     val nudgeCells = if (uiState.hintLevel == 1 && !uiState.completed) step.nudgeRegionCells else emptySet()
@@ -55,13 +58,19 @@ fun DrillScreen(
     val shownElims = if (uiState.hintLevel >= 2 || uiState.completed) step.eliminations else emptyMap()
     val shownPlacement = if (uiState.hintLevel >= 2 && !uiState.completed) step.placement else null
 
+    val displayedCandidates = if (uiState.showCandidates) {
+        uiState.currentCandidates
+    } else {
+        List(81) { 0 }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Compact Top Bar
+        // Compact Top Bar with Marks toggle & Streak badge
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -83,7 +92,7 @@ fun DrillScreen(
                     )
                     Text(
                         text = if (isPlacement) {
-                            "Select the forced cell & tap its digit"
+                            "Select any cell forced by this technique & tap its digit"
                         } else {
                             "Select a target cell & tap the candidate to eliminate"
                         },
@@ -92,25 +101,42 @@ fun DrillScreen(
                     )
                 }
             }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.tertiaryContainer
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                FilterChip(
+                    selected = uiState.showCandidates,
+                    onClick = onToggleMarks,
+                    label = { Text("Marks", style = MaterialTheme.typography.labelSmall) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.GridOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.tertiaryContainer
                 ) {
-                    Icon(
-                        Icons.Rounded.LocalFireDepartment,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.tertiary
-                    )
-                    Text(
-                        text = uiState.sessionStreak.toString(),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.LocalFireDepartment,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = MaterialTheme.colorScheme.tertiary
+                        )
+                        Text(
+                            text = uiState.sessionStreak.toString(),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
             }
         }
@@ -121,6 +147,7 @@ fun DrillScreen(
             feedback != null -> when (feedback) {
                 is DrillFeedback.Correct -> feedback.message
                 is DrillFeedback.Partial -> feedback.message
+                is DrillFeedback.TrueButDifferentTechnique -> feedback.message
                 is DrillFeedback.Incorrect -> feedback.message
             }
             uiState.hintLevel == 1 -> "Nudge: ${step.nudgeText}"
@@ -129,9 +156,11 @@ fun DrillScreen(
         }
 
         if (bannerText != null) {
-            val (bg, fg) = when (uiState.feedback) {
+            val (bg, fg) = when (feedback) {
                 is DrillFeedback.Correct, is DrillFeedback.Partial ->
                     MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+                is DrillFeedback.TrueButDifferentTechnique ->
+                    MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
                 is DrillFeedback.Incorrect ->
                     MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
                 null ->
@@ -151,12 +180,12 @@ fun DrillScreen(
             }
         }
 
-        // Pre-advanced 9x9 board with full legal candidates visible in center marks
+        // Pre-advanced 9x9 board
         SudokuBoardView(
             givens = uiState.drill.initialValues.toList(),
             values = uiState.currentValues,
             cornerMarks = List(81) { 0 },
-            centerMarks = uiState.currentCandidates,
+            centerMarks = displayedCandidates,
             selectedCell = uiState.selectedCell,
             highlightedDigit = uiState.highlightedDigit,
             nudgeCells = nudgeCells,

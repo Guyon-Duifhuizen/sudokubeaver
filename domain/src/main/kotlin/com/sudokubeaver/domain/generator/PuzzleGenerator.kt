@@ -24,7 +24,8 @@ data class PracticeDrill(
     val initialValues: IntArray,
     val initialCandidates: IntArray,
     val solution: IntArray,
-    val expectedStep: LogicalStep
+    val expectedStep: LogicalStep,
+    val allValidSteps: List<LogicalStep> = listOf(expectedStep)
 )
 
 /**
@@ -94,12 +95,14 @@ object PuzzleGenerator {
             guard++
             val step = LogicalSolver.findNextStep(grid, settings) ?: break
             if (step.technique == technique) {
+                val allMatches = LogicalSolver.findAllStepsOfTechnique(grid, technique).ifEmpty { listOf(step) }
                 return PracticeDrill(
                     technique = technique,
                     initialValues = grid.values.copyOf(),
                     initialCandidates = grid.candidates.copyOf(),
                     solution = validation.solution,
-                    expectedStep = step
+                    expectedStep = allMatches.first(),
+                    allValidSteps = allMatches
                 )
             }
             grid.applyStep(step)
@@ -117,14 +120,15 @@ object PuzzleGenerator {
             if (step.technique == technique) {
                 val transformedGrid = transform.applyToGrid(baseGrid)
                 val transformedSolution = transform.applyToValues(baseVal.solution)
-                val nextStep = LogicalSolver.findStepOfTechnique(transformedGrid, technique)
-                    ?: LogicalSolver.findNextStep(transformedGrid, settings)!!
+                val allMatches = LogicalSolver.findAllStepsOfTechnique(transformedGrid, technique)
+                    .ifEmpty { listOf(LogicalSolver.findNextStep(transformedGrid, settings)!!) }
                 return PracticeDrill(
                     technique = technique,
                     initialValues = transformedGrid.values.copyOf(),
                     initialCandidates = transformedGrid.candidates.copyOf(),
                     solution = transformedSolution,
-                    expectedStep = nextStep
+                    expectedStep = allMatches.first(),
+                    allValidSteps = allMatches
                 )
             }
             baseGrid.applyStep(step)

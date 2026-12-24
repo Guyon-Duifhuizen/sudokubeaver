@@ -48,7 +48,188 @@ object LogicalSolver {
         return null
     }
 
-    fun findStepOfTechnique(grid: SolverGrid, technique: Technique): LogicalStep? = when (technique) {
+    fun findStepOfTechnique(grid: SolverGrid, technique: Technique): LogicalStep? =
+        findAllStepsOfTechnique(grid, technique, limit = 1).firstOrNull()
+
+    /**
+     * Finds all valid, distinct instances of [technique] currently available on [grid].
+     * Used by Practice Drills so any valid matching pattern on the board is accepted.
+     */
+    fun findAllStepsOfTechnique(
+        grid: SolverGrid,
+        technique: Technique,
+        limit: Int = 32
+    ): List<LogicalStep> {
+        val results = mutableListOf<LogicalStep>()
+        when (technique) {
+            Technique.FULL_HOUSE -> {
+                val seen = mutableSetOf<Int>()
+                for (house in ALL_HOUSES) {
+                    var emptyCell = -1
+                    var emptyCount = 0
+                    for (cell in house.cells) {
+                        if (grid.values[cell] == 0) {
+                            emptyCell = cell
+                            emptyCount++
+                            if (emptyCount > 1) break
+                        }
+                    }
+                    if (emptyCount == 1 && bitCount(grid.candidates[emptyCell]) == 1 && seen.add(emptyCell)) {
+                        val digit = singleDigit(grid.candidates[emptyCell])
+                        results.add(
+                            LogicalStep(
+                                technique = Technique.FULL_HOUSE,
+                                focusDigits = setOf(digit),
+                                patternCells = setOf(emptyCell),
+                                placement = emptyCell to digit,
+                                nudgeRegionCells = house.cells.toSet(),
+                                nudgeText = "Look for a Full House (last remaining digit) in ${house.displayName}.",
+                                explanation = "${house.displayName} has eight digits already placed, leaving only ${cellName(emptyCell)} empty. The sole missing digit $digit must go there."
+                            )
+                        )
+                        if (results.size >= limit) return results
+                    }
+                }
+            }
+            Technique.HIDDEN_SINGLE_BOX -> {
+                val seen = mutableSetOf<Pair<Int, Int>>()
+                for (b in 0..8) {
+                    val cells = BOX_CELLS[b]
+                    for (d in 1..9) {
+                        var target = -1
+                        var count = 0
+                        for (cell in cells) {
+                            if (grid.values[cell] == 0 && hasDigit(grid.candidates[cell], d)) {
+                                target = cell
+                                count++
+                                if (count > 1) break
+                            }
+                        }
+                        if (count == 1 && seen.add(target to d)) {
+                            results.add(
+                                LogicalStep(
+                                    technique = Technique.HIDDEN_SINGLE_BOX,
+                                    focusDigits = setOf(d),
+                                    patternCells = setOf(target),
+                                    placement = target to d,
+                                    nudgeRegionCells = cells.toSet(),
+                                    nudgeText = "Try looking for a Hidden Single on digit $d inside ${boxName(b)}.",
+                                    explanation = "Inside ${boxName(b)}, digit $d can only fit in ${cellName(target)} because every other open cell in the box is blocked. Therefore ${cellName(target)} must be $d."
+                                )
+                            )
+                            if (results.size >= limit) return results
+                        }
+                    }
+                }
+            }
+            Technique.HIDDEN_SINGLE_LINE -> {
+                val seen = mutableSetOf<Pair<Int, Int>>()
+                for (r in 0..8) {
+                    val cells = ROW_CELLS[r]
+                    for (d in 1..9) {
+                        var target = -1
+                        var count = 0
+                        for (cell in cells) {
+                            if (grid.values[cell] == 0 && hasDigit(grid.candidates[cell], d)) {
+                                target = cell
+                                count++
+                                if (count > 1) break
+                            }
+                        }
+                        if (count == 1 && seen.add(target to d)) {
+                            results.add(
+                                LogicalStep(
+                                    technique = Technique.HIDDEN_SINGLE_LINE,
+                                    focusDigits = setOf(d),
+                                    patternCells = setOf(target),
+                                    placement = target to d,
+                                    nudgeRegionCells = cells.toSet(),
+                                    nudgeText = "Try looking for a Hidden Single on digit $d in ${rowName(r)}.",
+                                    explanation = "In ${rowName(r)}, ${cellName(target)} is the only remaining cell that can legally hold digit $d. All other empty cells in the row see $d elsewhere, so ${cellName(target)} = $d."
+                                )
+                            )
+                            if (results.size >= limit) return results
+                        }
+                    }
+                }
+                for (c in 0..8) {
+                    val cells = COL_CELLS[c]
+                    for (d in 1..9) {
+                        var target = -1
+                        var count = 0
+                        for (cell in cells) {
+                            if (grid.values[cell] == 0 && hasDigit(grid.candidates[cell], d)) {
+                                target = cell
+                                count++
+                                if (count > 1) break
+                            }
+                        }
+                        if (count == 1 && seen.add(target to d)) {
+                            results.add(
+                                LogicalStep(
+                                    technique = Technique.HIDDEN_SINGLE_LINE,
+                                    focusDigits = setOf(d),
+                                    patternCells = setOf(target),
+                                    placement = target to d,
+                                    nudgeRegionCells = cells.toSet(),
+                                    nudgeText = "Try looking for a Hidden Single on digit $d in ${colName(c)}.",
+                                    explanation = "In ${colName(c)}, ${cellName(target)} is the only remaining cell that can legally hold digit $d. No other spot in the column allows $d, so ${cellName(target)} = $d."
+                                )
+                            )
+                            if (results.size >= limit) return results
+                        }
+                    }
+                }
+            }
+            Technique.NAKED_SINGLE -> {
+                for (cell in 0 until 81) {
+                    if (grid.values[cell] == 0 && bitCount(grid.candidates[cell]) == 1) {
+                        val d = singleDigit(grid.candidates[cell])
+                        results.add(
+                            LogicalStep(
+                                technique = Technique.NAKED_SINGLE,
+                                focusDigits = setOf(d),
+                                patternCells = setOf(cell),
+                                placement = cell to d,
+                                nudgeRegionCells = BOX_CELLS[boxOf(cell)].toSet(),
+                                nudgeText = "Look for a Naked Single inside ${boxName(boxOf(cell))} (${rowName(rowOf(cell))}).",
+                                explanation = "Every digit except $d is already eliminated from ${cellName(cell)} by its row, column, and box peers. That leaves $d as the only legal value for ${cellName(cell)}."
+                            )
+                        )
+                        if (results.size >= limit) return results
+                    }
+                }
+            }
+            else -> {
+                // For elimination techniques, iteratively find all independent instances currently present
+                // on the original grid by temporarily masking out already-found eliminations on a scratch copy
+                val scratch = grid.copy()
+                val seenKeys = mutableSetOf<Pair<Set<Int>, Map<Int, Set<Int>>>>()
+                while (results.size < limit) {
+                    val step = findSingleEliminationStep(scratch, technique) ?: break
+                    val key = step.patternCells to step.eliminations
+                    if (!seenKeys.add(key)) break
+                    // Verify all eliminations exist on the ORIGINAL grid (not created as a chain side-effect)
+                    val allPresentOnOriginal = step.eliminations.all { (cell, digits) ->
+                        grid.values[cell] == 0 && digits.all { d -> hasDigit(grid.candidates[cell], d) }
+                    }
+                    val patternUnmodifiedOnOriginal =
+                        step.patternCells.all { cell -> scratch.candidates[cell] == grid.candidates[cell] } &&
+                            step.secondaryCells.all { cell -> scratch.candidates[cell] == grid.candidates[cell] }
+                    if (allPresentOnOriginal && patternUnmodifiedOnOriginal) {
+                        results.add(step)
+                    }
+                    // Strip only the found eliminations from scratch so other independent instances of the same technique surface
+                    for ((cell, digits) in step.eliminations) {
+                        for (d in digits) scratch.eliminate(cell, d)
+                    }
+                }
+            }
+        }
+        return results
+    }
+
+    private fun findSingleEliminationStep(grid: SolverGrid, technique: Technique): LogicalStep? = when (technique) {
         Technique.FULL_HOUSE -> findFullHouse(grid)
         Technique.HIDDEN_SINGLE_BOX -> findHiddenSingleBox(grid)
         Technique.HIDDEN_SINGLE_LINE -> findHiddenSingleLine(grid)

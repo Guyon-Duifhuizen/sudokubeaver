@@ -67,23 +67,27 @@ class PuzzleGeneratorAndDrillsTest {
         for (technique in Technique.ALL_IN_ORDER) {
             val drill = PuzzleGenerator.generateDrill(technique, random)
             assertEquals("Drill technique mismatch", technique, drill.expectedStep.technique)
+            assertTrue("allValidSteps must be non-empty for $technique", drill.allValidSteps.isNotEmpty())
 
-            // Every placement or elimination in expectedStep must be 100% sound against the unique solution!
-            drill.expectedStep.placement?.let { (cell, digit) ->
-                assertEquals(
-                    "Placement for $technique at cell $cell must match unique solution",
-                    drill.solution[cell],
-                    digit
-                )
-            }
-            for ((cell, eliminatedDigits) in drill.expectedStep.eliminations) {
-                val trueDigit = drill.solution[cell]
-                for (d in eliminatedDigits) {
-                    assertNotEquals(
-                        "Technique $technique must NEVER eliminate true solution digit $trueDigit at cell $cell",
-                        trueDigit,
-                        d
+            // Every placement or elimination in EVERY valid step must be 100% sound against the unique solution!
+            for (step in drill.allValidSteps) {
+                assertEquals(technique, step.technique)
+                step.placement?.let { (cell, digit) ->
+                    assertEquals(
+                        "Placement for $technique at cell $cell must match unique solution",
+                        drill.solution[cell],
+                        digit
                     )
+                }
+                for ((cell, eliminatedDigits) in step.eliminations) {
+                    val trueDigit = drill.solution[cell]
+                    for (d in eliminatedDigits) {
+                        assertNotEquals(
+                            "Technique $technique must NEVER eliminate true solution digit $trueDigit at cell $cell",
+                            trueDigit,
+                            d
+                        )
+                    }
                 }
             }
         }

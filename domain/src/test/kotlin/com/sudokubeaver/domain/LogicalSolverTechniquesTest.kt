@@ -506,4 +506,19 @@ class LogicalSolverTechniquesTest {
         empty[0] = 5
         assertEquals(GridValidationResult.MultipleSolutions, UniquenessValidator.validate(empty))
     }
+
+    @Test
+    fun findAllStepsOfTechnique_returnsEveryValidInstanceOnBoard() {
+        // Two independent Full Houses with no column conflicts:
+        // Row 0: 1,2,3,4,5,6,7,8,_ -> missing (0,8)=9
+        // Row 3: _,4,5,6,7,8,9,1,2 -> missing (3,0)=3
+        val values = IntArray(81)
+        for (c in 0..7) values[cellIndex(0, c)] = c + 1
+        val row3 = intArrayOf(0, 4, 5, 6, 7, 8, 9, 1, 2)
+        for (c in 1..8) values[cellIndex(3, c)] = row3[c]
+        val grid = SolverGrid.fromValues(values)
+        val fullHouses = LogicalSolver.findAllStepsOfTechnique(grid, Technique.FULL_HOUSE)
+        val placements = fullHouses.mapNotNull { it.placement }.toSet()
+        assertEquals(setOf(cellIndex(0, 8) to 9, cellIndex(3, 0) to 3), placements)
+    }
 }

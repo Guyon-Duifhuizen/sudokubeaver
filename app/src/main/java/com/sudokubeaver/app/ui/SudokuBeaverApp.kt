@@ -220,6 +220,7 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
                         onBack = { navController.popBackStack() },
                         onCellClick = viewModel::selectDrillCell,
                         onDigitAction = viewModel::onDrillDigitAction,
+                        onToggleMarks = viewModel::toggleDrillCandidates,
                         onHintClick = viewModel::advanceDrillHint,
                         onRevealClick = viewModel::revealDrillSolution,
                         onNextDrill = viewModel::nextDrill

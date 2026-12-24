@@ -53,11 +53,15 @@ data class ActiveGameUiState(
 sealed class DrillFeedback {
     data class Correct(val message: String) : DrillFeedback()
     data class Partial(val message: String) : DrillFeedback()
+    data class TrueButDifferentTechnique(val message: String) : DrillFeedback()
     data class Incorrect(val message: String) : DrillFeedback()
 }
 
 data class DrillUiState(
     val drill: PracticeDrill,
+    val activeStep: LogicalStep,
+    val lockedToActiveStep: Boolean = false,
+    val showCandidates: Boolean = true,
     val isMixedMode: Boolean,
     val mixedPool: List<Technique>,
     val currentValues: List<Int>,
@@ -540,15 +544,23 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
                 PuzzleGenerator.generateDrill(technique)
             }
             val step = drill.expectedStep
+            val showMarksByDefault = technique !in setOf(
+                Technique.FULL_HOUSE,
+                Technique.HIDDEN_SINGLE_BOX,
+                Technique.HIDDEN_SINGLE_LINE
+            )
             _activeDrill.value = DrillUiState(
                 drill = drill,
+                activeStep = step,
+                lockedToActiveStep = false,
+                showCandidates = showMarksByDefault,
                 isMixedMode = isMixed,
                 mixedPool = mixedPool,
                 currentValues = drill.initialValues.toList(),
                 currentCandidates = drill.initialCandidates.toList(),
                 remainingEliminations = step.eliminations.mapValues { it.value.toSet() },
                 selectedCell = null,
-                highlightedDigit = step.focusDigits.firstOrNull(),
+                highlightedDigit = if (showMarksByDefault) step.focusDigits.firstOrNull() else null,
                 hintLevel = 0,
                 feedback = null,
                 completed = false,
@@ -557,6 +569,12 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
             )
             _isGenerating.value = false
             onReady()
+        }
+    }
+
+    fun toggleDrillCandidates() {
+        _activeDrill.update { state ->
+            state?.copy(showCandidates = !state.showCandidates)
         }
     }
 
@@ -582,77 +600,161 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
 
-        val step = state.drill.expectedStep
-        if (step.isPlacement) {
-            // Placement drill (Singles)
-            val expected = step.placement!!
-            if (cell == expected.first && digit == expected.second) {
+        val activeStep = state.activeStep
+        val targetTech = state.drill.technique
+
+        if (activeStep.isPlacement) {
+            // Check EVERY valid instance of the target technique on this board!
+            val matched = state.drill.allValidSteps.firstOrNull { it.placement == (cell to digit) }
+            if (matched != null) {
                 val nextValues = state.currentValues.toMutableList().apply { this[cell] = digit }
                 val nextCands = state.currentCandidates.toMutableList().apply { this[cell] = 0 }
                 val cleanSuccess = !state.mistakeMade && state.hintLevel < 2
                 val nextStreak = if (cleanSuccess) state.sessionStreak + 1 else 0
                 _activeDrill.value = state.copy(
+                    activeStep = matched,
                     currentValues = nextValues,
                     currentCandidates = nextCands,
                     completed = true,
                     sessionStreak = nextStreak,
-                    feedback = DrillFeedback.Correct("Spot on! ${step.explanation}")
+                    feedback = DrillFeedback.Correct("Spot on! ${matched.explanation}")
                 )
-                viewModelScope.launch { repository.recordDrillResult(step.technique, cleanSuccess) }
-            } else {
+                viewModelScope.launch { repository.recordDrillResult(matched.technique, cleanSuccess) }
+                return
+            }
+
+            // In Mixed Drill mode, also accept any other valid Single currently on the board
+            val currentGrid = SolverGrid(state.currentValues.toIntArray(), state.currentCandidates.toIntArray())
+            val otherSingleMatch = listOf(
+                Technique.FULL_HOUSE,
+                Technique.HIDDEN_SINGLE_BOX,
+                Technique.HIDDEN_SINGLE_LINE,
+                Technique.NAKED_SINGLE
+            ).firstNotNullOfOrNull { tech ->
+                LogicalSolver.findAllStepsOfTechnique(currentGrid, tech)
+                    .firstOrNull { it.placement == (cell to digit) }
+            }
+
+            if (state.isMixedMode && otherSingleMatch != null) {
+                val nextValues = state.currentValues.toMutableList().apply { this[cell] = digit }
+                val nextCands = state.currentCandidates.toMutableList().apply { this[cell] = 0 }
+                val cleanSuccess = !state.mistakeMade && state.hintLevel < 2
+                val nextStreak = if (cleanSuccess) state.sessionStreak + 1 else 0
                 _activeDrill.value = state.copy(
-                    mistakeMade = true,
-                    feedback = DrillFeedback.Incorrect(
-                        if (cell == expected.first) "Right cell (${SudokuUnits.cellName(cell)}), but digit $digit isn't the forced placement."
-                        else "Not ${SudokuUnits.cellName(cell)} = $digit. Use a Nudge if you want a region clue!"
+                    activeStep = otherSingleMatch,
+                    currentValues = nextValues,
+                    currentCandidates = nextCands,
+                    completed = true,
+                    sessionStreak = nextStreak,
+                    feedback = DrillFeedback.Correct("Nice find (${otherSingleMatch.technique.shortName})! ${otherSingleMatch.explanation}")
+                )
+                viewModelScope.launch { repository.recordDrillResult(otherSingleMatch.technique, cleanSuccess) }
+                return
+            }
+
+            // If the digit IS genuinely true for that cell (just a different technique!), don't penalize!
+            if (state.drill.solution[cell] == digit) {
+                val foundName = otherSingleMatch?.technique?.shortName ?: "another deduction"
+                val goalHint = when (targetTech) {
+                    Technique.FULL_HOUSE -> "a row, column, or box with only 1 empty cell left"
+                    Technique.HIDDEN_SINGLE_BOX -> "a digit with only 1 spot left inside a 3×3 box"
+                    Technique.HIDDEN_SINGLE_LINE -> "a digit with only 1 spot left in a row or column"
+                    Technique.NAKED_SINGLE -> "a cell with only 1 legal candidate left"
+                    else -> targetTech.displayName
+                }
+                _activeDrill.value = state.copy(
+                    feedback = DrillFeedback.TrueButDifferentTechnique(
+                        "${SudokuUnits.cellName(cell)} = $digit is actually right ($foundName)! For this ${targetTech.shortName} drill, look for $goalHint."
                     )
                 )
+                return
             }
+
+            // Genuinely wrong digit for this cell
+            _activeDrill.value = state.copy(
+                mistakeMade = true,
+                feedback = DrillFeedback.Incorrect(
+                    "${SudokuUnits.cellName(cell)} cannot be $digit. Try another spot or tap Nudge for a region clue."
+                )
+            )
         } else {
             // Elimination drill: user taps the candidate digit to eliminate in the selected cell
             if (state.currentValues[cell] != 0 || !SudokuUnits.hasDigit(state.currentCandidates[cell], digit)) {
                 _activeDrill.value = state.copy(
                     highlightedDigit = digit,
-                    feedback = DrillFeedback.Incorrect("${SudokuUnits.cellName(cell)} doesn't contain candidate $digit.")
+                    feedback = DrillFeedback.TrueButDifferentTechnique(
+                        "${SudokuUnits.cellName(cell)} doesn't contain candidate $digit."
+                    )
                 )
                 return
             }
 
-            val expectedInCell = state.remainingEliminations[cell]
-            if (expectedInCell != null && digit in expectedInCell) {
+            // Match against locked activeStep (if partway through a multi-elim pattern) OR ANY valid step of the technique!
+            val matchedStep: LogicalStep?
+            val remainingMap: Map<Int, Set<Int>>
+            if (state.lockedToActiveStep) {
+                val expectedInCell = state.remainingEliminations[cell]
+                if (expectedInCell != null && digit in expectedInCell) {
+                    matchedStep = activeStep
+                    remainingMap = state.remainingEliminations
+                } else {
+                    matchedStep = null
+                    remainingMap = state.remainingEliminations
+                }
+            } else {
+                val hit = state.drill.allValidSteps.firstOrNull { step ->
+                    step.eliminations[cell]?.contains(digit) == true
+                }
+                matchedStep = hit
+                remainingMap = hit?.eliminations?.mapValues { it.value.toSet() } ?: state.remainingEliminations
+            }
+
+            if (matchedStep != null) {
                 val updatedCands = state.currentCandidates.toMutableList()
                 updatedCands[cell] = updatedCands[cell] and SudokuUnits.bit(digit).inv()
 
-                val updatedRemaining = state.remainingEliminations.toMutableMap()
-                val leftInCell = expectedInCell - digit
+                val updatedRemaining = remainingMap.toMutableMap()
+                val leftInCell = (updatedRemaining[cell].orEmpty()) - digit
                 if (leftInCell.isEmpty()) updatedRemaining.remove(cell) else updatedRemaining[cell] = leftInCell
 
                 if (updatedRemaining.isEmpty()) {
                     val cleanSuccess = !state.mistakeMade && state.hintLevel < 2
                     val nextStreak = if (cleanSuccess) state.sessionStreak + 1 else 0
                     _activeDrill.value = state.copy(
+                        activeStep = matchedStep,
+                        lockedToActiveStep = true,
                         currentCandidates = updatedCands,
                         remainingEliminations = emptyMap(),
                         completed = true,
                         sessionStreak = nextStreak,
-                        feedback = DrillFeedback.Correct("Nailed the ${step.technique.shortName}! ${step.explanation}")
+                        feedback = DrillFeedback.Correct("Nailed the ${matchedStep.technique.shortName}! ${matchedStep.explanation}")
                     )
-                    viewModelScope.launch { repository.recordDrillResult(step.technique, cleanSuccess) }
+                    viewModelScope.launch { repository.recordDrillResult(matchedStep.technique, cleanSuccess) }
                 } else {
                     val remainingCount = updatedRemaining.values.sumOf { it.size }
                     _activeDrill.value = state.copy(
+                        activeStep = matchedStep,
+                        lockedToActiveStep = true,
                         currentCandidates = updatedCands,
                         remainingEliminations = updatedRemaining,
                         feedback = DrillFeedback.Partial(
-                            "Nice elimination! Eliminated $digit from ${SudokuUnits.cellName(cell)} — $remainingCount more elimination${if (remainingCount == 1) "" else "s"} left in this pattern."
+                            "Nice elimination! Removed $digit from ${SudokuUnits.cellName(cell)} — $remainingCount more elimination${if (remainingCount == 1) "" else "s"} left in this pattern."
                         )
                     )
                 }
-            } else {
+            } else if (state.drill.solution[cell] == digit) {
+                // User tried to eliminate the TRUE solution digit!
                 _activeDrill.value = state.copy(
                     mistakeMade = true,
                     feedback = DrillFeedback.Incorrect(
-                        "Candidate $digit in ${SudokuUnits.cellName(cell)} isn't eliminated by this ${if (state.isMixedMode) "pattern" else step.technique.shortName}."
+                        "Careful — ${SudokuUnits.cellName(cell)} actually needs digit $digit in the solution, so it can't be eliminated!"
+                    )
+                )
+            } else {
+                // Candidate is false in final solution, just not eliminated by the drilled technique
+                _activeDrill.value = state.copy(
+                    feedback = DrillFeedback.TrueButDifferentTechnique(
+                        "Candidate $digit in ${SudokuUnits.cellName(cell)} isn't eliminated by this ${if (state.isMixedMode) "pattern" else targetTech.shortName} yet. Keep scanning or tap Nudge!"
                     )
                 )
             }
@@ -665,14 +767,15 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         val nextLevel = (state.hintLevel + 1).coerceAtMost(2)
         _activeDrill.value = state.copy(
             hintLevel = nextLevel,
-            highlightedDigit = state.drill.expectedStep.focusDigits.firstOrNull()
+            showCandidates = if (nextLevel >= 2 && !state.activeStep.isPlacement) true else state.showCandidates,
+            highlightedDigit = state.activeStep.focusDigits.firstOrNull()
         )
     }
 
     fun revealDrillSolution() {
         val state = _activeDrill.value ?: return
         if (state.completed) return
-        val step = state.drill.expectedStep
+        val step = state.activeStep
         val nextValues = state.currentValues.toMutableList()
         val nextCands = state.currentCandidates.toMutableList()
         step.placement?.let { (c, d) ->
