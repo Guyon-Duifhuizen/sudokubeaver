@@ -1,9 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val signingProps = Properties().apply {
+    val propFile = file("${System.getProperty("user.home")}/.sudokubeaver-signing/signing.properties")
+    if (propFile.exists()) {
+        propFile.inputStream().use { load(it) }
+    }
+}
+
+val releaseStorePath = System.getenv("SUDOKUBEAVER_KEYSTORE_PATH") ?: signingProps.getProperty("storeFile")
+val releaseStorePass = System.getenv("SUDOKUBEAVER_STORE_PASSWORD") ?: signingProps.getProperty("storePassword")
+val releaseKeyAlias = System.getenv("SUDOKUBEAVER_KEY_ALIAS") ?: signingProps.getProperty("keyAlias")
+val releaseKeyPass = System.getenv("SUDOKUBEAVER_KEY_PASSWORD") ?: signingProps.getProperty("keyPassword")
+val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
+    !releaseStorePass.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPass.isNullOrBlank() &&
+    file(releaseStorePath).exists()
 
 android {
     namespace = "com.sudokubeaver.app"
@@ -22,9 +41,26 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStorePath!!)
+                storePassword = releaseStorePass
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
