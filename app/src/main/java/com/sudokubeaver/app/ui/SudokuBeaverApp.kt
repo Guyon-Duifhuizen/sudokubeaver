@@ -1,5 +1,10 @@
 package com.sudokubeaver.app.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -92,7 +97,11 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
         NavHost(
             navController = navController,
             startDestination = BottomDestination.PLAY.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None }
         ) {
             composable(BottomDestination.PLAY.route) {
                 PlayScreen(
@@ -159,7 +168,13 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
                 )
             }
 
-            composable(ROUTE_GAME) {
+            composable(
+                route = ROUTE_GAME,
+                enterTransition = { fadeIn(animationSpec = tween(120)) },
+                exitTransition = { fadeOut(animationSpec = tween(90)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(120)) },
+                popExitTransition = { fadeOut(animationSpec = tween(90)) }
+            ) {
                 val state = activeGame
                 if (state != null) {
                     GameScreen(
@@ -191,7 +206,13 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
                 }
             }
 
-            composable(ROUTE_DRILL) {
+            composable(
+                route = ROUTE_DRILL,
+                enterTransition = { fadeIn(animationSpec = tween(120)) },
+                exitTransition = { fadeOut(animationSpec = tween(90)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(120)) },
+                popExitTransition = { fadeOut(animationSpec = tween(90)) }
+            ) {
                 val state = activeDrill
                 if (state != null) {
                     DrillScreen(

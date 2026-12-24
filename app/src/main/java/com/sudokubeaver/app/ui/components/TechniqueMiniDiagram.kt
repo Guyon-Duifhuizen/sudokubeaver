@@ -2,11 +2,12 @@ package com.sudokubeaver.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -15,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -26,21 +28,26 @@ import com.sudokubeaver.domain.model.Technique
 
 private enum class MiniCellRole { EMPTY, GIVEN, PATTERN, SECONDARY, ELIMINATION }
 
+/**
+ * Either a placed single digit (`placed != null`) OR small fixed-position candidate annotations
+ * using the exact same 3x3 slot layout as the main game board (TL=1, T=2, TR=3, ML=4, M=5, MR=6, BL=7, B=8, BR=9).
+ */
 private data class MiniCell(
-    val text: String = "",
-    val role: MiniCellRole = MiniCellRole.EMPTY,
-    val strikeThrough: Boolean = false
+    val placed: String? = null,
+    val candidates: Set<Int> = emptySet(),
+    val eliminated: Set<Int> = emptySet(),
+    val role: MiniCellRole = MiniCellRole.EMPTY
 )
 
 /**
  * Compact 4x4 visual schematic diagram for every technique in the Technique Library,
- * illustrating pattern cells (emerald), link/pivot cells (indigo), and struck-through eliminations (coral).
+ * consistent with the game board's fixed 3x3 micro-slot notation (TL=1 .. BR=9).
  */
 @Composable
 fun TechniqueMiniDiagram(
     technique: Technique,
     modifier: Modifier = Modifier,
-    size: Dp = 88.dp
+    size: Dp = 92.dp
 ) {
     val colors = LocalSudokuBoardColors.current
     val cells = diagramFor(technique)
@@ -78,16 +85,52 @@ fun TechniqueMiniDiagram(
                                 .border(0.4.dp, colors.gridHairline),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (item.text.isNotEmpty()) {
-                                Text(
-                                    text = item.text,
-                                    style = TabularNumStyle.copy(
-                                        fontSize = if (item.text.length > 2) 7.5.sp else 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ink,
-                                        textDecoration = if (item.strikeThrough) TextDecoration.LineThrough else TextDecoration.None
+                            when {
+                                item.placed != null -> {
+                                    Text(
+                                        text = item.placed,
+                                        style = TabularNumStyle.copy(
+                                            fontSize = 11.sp,
+                                            lineHeight = 11.sp,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            fontWeight = FontWeight.Bold,
+                                            color = ink
+                                        )
                                     )
-                                )
+                                }
+                                item.candidates.isNotEmpty() || item.eliminated.isNotEmpty() -> {
+                                    val all = item.candidates union item.eliminated
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(0.8.dp)
+                                    ) {
+                                        for (mr in 0..2) {
+                                            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                                for (mc in 0..2) {
+                                                    val d = mr * 3 + mc + 1
+                                                    Box(
+                                                        modifier = Modifier.weight(1f).fillMaxSize(),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (d in all) {
+                                                            val isElim = d in item.eliminated
+                                                            Text(
+                                                                text = d.toString(),
+                                                                style = TabularNumStyle.copy(
+                                                                    fontSize = 6.5.sp,
+                                                                    lineHeight = 6.5.sp,
+                                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                                    fontWeight = FontWeight.ExtraBold,
+                                                                    color = if (isElim) colors.coralElimination else ink,
+                                                                    textDecoration = if (isElim) TextDecoration.LineThrough else TextDecoration.None
+                                                                )
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -99,103 +142,133 @@ fun TechniqueMiniDiagram(
 
 private fun diagramFor(t: Technique): List<MiniCell> {
     val grid = MutableList(16) { MiniCell() }
-    fun set(r: Int, c: Int, text: String, role: MiniCellRole, strike: Boolean = false) {
-        grid[r * 4 + c] = MiniCell(text, role, strike)
+    fun placed(r: Int, c: Int, text: String, role: MiniCellRole) {
+        grid[r * 4 + c] = MiniCell(placed = text, role = role)
+    }
+    fun marks(r: Int, c: Int, keep: Set<Int> = emptySet(), elim: Set<Int> = emptySet(), role: MiniCellRole) {
+        grid[r * 4 + c] = MiniCell(candidates = keep, eliminated = elim, role = role)
     }
 
     when (t) {
         Technique.FULL_HOUSE -> {
-            set(1, 0, "3", MiniCellRole.GIVEN); set(1, 1, "8", MiniCellRole.GIVEN)
-            set(1, 2, "5", MiniCellRole.GIVEN); set(1, 3, "7", MiniCellRole.PATTERN)
+            placed(1, 0, "3", MiniCellRole.GIVEN); placed(1, 1, "8", MiniCellRole.GIVEN)
+            placed(1, 2, "5", MiniCellRole.GIVEN); placed(1, 3, "7", MiniCellRole.PATTERN)
         }
         Technique.HIDDEN_SINGLE_BOX -> {
-            set(0, 0, "4", MiniCellRole.GIVEN); set(0, 1, "·", MiniCellRole.GIVEN)
-            set(1, 0, "·", MiniCellRole.GIVEN); set(1, 1, "9", MiniCellRole.PATTERN)
-            set(0, 3, "9", MiniCellRole.SECONDARY); set(2, 0, "9", MiniCellRole.SECONDARY)
+            placed(0, 0, "4", MiniCellRole.GIVEN); placed(0, 1, "·", MiniCellRole.GIVEN)
+            placed(1, 0, "·", MiniCellRole.GIVEN); placed(1, 1, "9", MiniCellRole.PATTERN)
+            placed(0, 3, "9", MiniCellRole.SECONDARY); placed(2, 0, "9", MiniCellRole.SECONDARY)
         }
         Technique.HIDDEN_SINGLE_LINE -> {
-            set(2, 0, "×", MiniCellRole.GIVEN); set(2, 1, "6", MiniCellRole.PATTERN)
-            set(2, 2, "×", MiniCellRole.GIVEN); set(2, 3, "×", MiniCellRole.GIVEN)
+            placed(2, 0, "×", MiniCellRole.GIVEN); placed(2, 1, "6", MiniCellRole.PATTERN)
+            placed(2, 2, "×", MiniCellRole.GIVEN); placed(2, 3, "×", MiniCellRole.GIVEN)
         }
         Technique.NAKED_SINGLE -> {
-            set(1, 1, "5", MiniCellRole.PATTERN)
-            set(1, 0, "1", MiniCellRole.GIVEN); set(1, 2, "8", MiniCellRole.GIVEN)
-            set(0, 1, "4", MiniCellRole.GIVEN); set(2, 1, "9", MiniCellRole.GIVEN)
+            marks(1, 1, keep = setOf(5), role = MiniCellRole.PATTERN)
+            placed(1, 0, "1", MiniCellRole.GIVEN); placed(1, 2, "8", MiniCellRole.GIVEN)
+            placed(0, 1, "4", MiniCellRole.GIVEN); placed(2, 1, "9", MiniCellRole.GIVEN)
         }
         Technique.POINTING_PAIR_TRIPLE -> {
-            set(1, 0, "5", MiniCellRole.PATTERN); set(1, 1, "5", MiniCellRole.PATTERN)
-            set(1, 2, "5", MiniCellRole.ELIMINATION, true); set(1, 3, "5", MiniCellRole.ELIMINATION, true)
+            marks(1, 0, keep = setOf(5), role = MiniCellRole.PATTERN)
+            marks(1, 1, keep = setOf(5), role = MiniCellRole.PATTERN)
+            marks(1, 2, elim = setOf(5), role = MiniCellRole.ELIMINATION)
+            marks(1, 3, elim = setOf(5), role = MiniCellRole.ELIMINATION)
         }
         Technique.CLAIMING_BOX_LINE -> {
-            set(0, 0, "4", MiniCellRole.PATTERN); set(0, 1, "4", MiniCellRole.PATTERN)
-            set(1, 0, "4", MiniCellRole.ELIMINATION, true); set(1, 1, "4", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(4), role = MiniCellRole.PATTERN)
+            marks(0, 1, keep = setOf(4), role = MiniCellRole.PATTERN)
+            marks(1, 0, elim = setOf(4), role = MiniCellRole.ELIMINATION)
+            marks(1, 1, elim = setOf(4), role = MiniCellRole.ELIMINATION)
         }
         Technique.LOCKED_PAIR_TRIPLE -> {
-            set(0, 0, "28", MiniCellRole.PATTERN); set(0, 1, "28", MiniCellRole.PATTERN)
-            set(1, 1, "2", MiniCellRole.ELIMINATION, true); set(0, 3, "8", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(2, 8), role = MiniCellRole.PATTERN)
+            marks(0, 1, keep = setOf(2, 8), role = MiniCellRole.PATTERN)
+            marks(1, 1, elim = setOf(2), role = MiniCellRole.ELIMINATION)
+            marks(0, 3, elim = setOf(8), role = MiniCellRole.ELIMINATION)
         }
         Technique.NAKED_PAIR -> {
-            set(1, 0, "37", MiniCellRole.PATTERN); set(1, 2, "37", MiniCellRole.PATTERN)
-            set(1, 3, "37", MiniCellRole.ELIMINATION, true)
+            marks(1, 0, keep = setOf(3, 7), role = MiniCellRole.PATTERN)
+            marks(1, 2, keep = setOf(3, 7), role = MiniCellRole.PATTERN)
+            marks(1, 3, keep = setOf(1), elim = setOf(3, 7), role = MiniCellRole.ELIMINATION)
         }
         Technique.HIDDEN_PAIR -> {
-            set(2, 0, "69", MiniCellRole.PATTERN); set(2, 2, "69", MiniCellRole.PATTERN)
-            set(2, 0, "169", MiniCellRole.ELIMINATION, true)
-            set(2, 1, "69", MiniCellRole.PATTERN)
-            set(2, 3, "2", MiniCellRole.GIVEN)
+            marks(2, 0, keep = setOf(6, 9), elim = setOf(1), role = MiniCellRole.ELIMINATION)
+            marks(2, 1, keep = setOf(6, 9), role = MiniCellRole.PATTERN)
+            placed(2, 3, "2", MiniCellRole.GIVEN)
         }
         Technique.NAKED_TRIPLE -> {
-            set(1, 0, "14", MiniCellRole.PATTERN); set(1, 1, "48", MiniCellRole.PATTERN)
-            set(1, 2, "18", MiniCellRole.PATTERN); set(1, 3, "14", MiniCellRole.ELIMINATION, true)
+            marks(1, 0, keep = setOf(1, 4), role = MiniCellRole.PATTERN)
+            marks(1, 1, keep = setOf(4, 8), role = MiniCellRole.PATTERN)
+            marks(1, 2, keep = setOf(1, 8), role = MiniCellRole.PATTERN)
+            marks(1, 3, keep = setOf(9), elim = setOf(1, 4), role = MiniCellRole.ELIMINATION)
         }
         Technique.HIDDEN_TRIPLE -> {
-            set(0, 1, "25", MiniCellRole.PATTERN); set(1, 1, "58", MiniCellRole.PATTERN)
-            set(2, 1, "28", MiniCellRole.PATTERN); set(3, 1, "9", MiniCellRole.ELIMINATION, true)
+            marks(0, 1, keep = setOf(2, 5), elim = setOf(9), role = MiniCellRole.ELIMINATION)
+            marks(1, 1, keep = setOf(5, 8), role = MiniCellRole.PATTERN)
+            marks(2, 1, keep = setOf(2, 8), role = MiniCellRole.PATTERN)
         }
         Technique.X_WING -> {
-            set(0, 0, "7", MiniCellRole.PATTERN); set(0, 3, "7", MiniCellRole.PATTERN)
-            set(2, 0, "7", MiniCellRole.PATTERN); set(2, 3, "7", MiniCellRole.PATTERN)
-            set(1, 0, "7", MiniCellRole.ELIMINATION, true); set(3, 3, "7", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(7), role = MiniCellRole.PATTERN)
+            marks(0, 3, keep = setOf(7), role = MiniCellRole.PATTERN)
+            marks(2, 0, keep = setOf(7), role = MiniCellRole.PATTERN)
+            marks(2, 3, keep = setOf(7), role = MiniCellRole.PATTERN)
+            marks(1, 0, elim = setOf(7), role = MiniCellRole.ELIMINATION)
+            marks(3, 3, elim = setOf(7), role = MiniCellRole.ELIMINATION)
         }
         Technique.SKYSCRAPER -> {
-            set(0, 0, "9", MiniCellRole.SECONDARY); set(0, 2, "9", MiniCellRole.PATTERN)
-            set(3, 0, "9", MiniCellRole.SECONDARY); set(3, 3, "9", MiniCellRole.PATTERN)
-            set(1, 3, "9", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(9), role = MiniCellRole.SECONDARY)
+            marks(0, 2, keep = setOf(9), role = MiniCellRole.PATTERN)
+            marks(3, 0, keep = setOf(9), role = MiniCellRole.SECONDARY)
+            marks(3, 3, keep = setOf(9), role = MiniCellRole.PATTERN)
+            marks(1, 3, elim = setOf(9), role = MiniCellRole.ELIMINATION)
         }
         Technique.TWO_STRING_KITE -> {
-            set(0, 0, "4", MiniCellRole.SECONDARY); set(0, 3, "4", MiniCellRole.PATTERN)
-            set(1, 1, "4", MiniCellRole.SECONDARY); set(3, 1, "4", MiniCellRole.PATTERN)
-            set(3, 3, "4", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(4), role = MiniCellRole.SECONDARY)
+            marks(0, 3, keep = setOf(4), role = MiniCellRole.PATTERN)
+            marks(1, 1, keep = setOf(4), role = MiniCellRole.SECONDARY)
+            marks(3, 1, keep = setOf(4), role = MiniCellRole.PATTERN)
+            marks(3, 3, elim = setOf(4), role = MiniCellRole.ELIMINATION)
         }
         Technique.Y_WING -> {
-            set(0, 0, "12", MiniCellRole.SECONDARY)
-            set(0, 3, "19", MiniCellRole.PATTERN); set(3, 0, "29", MiniCellRole.PATTERN)
-            set(3, 3, "9", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(1, 2), role = MiniCellRole.SECONDARY)
+            marks(0, 3, keep = setOf(1, 9), role = MiniCellRole.PATTERN)
+            marks(3, 0, keep = setOf(2, 9), role = MiniCellRole.PATTERN)
+            marks(3, 3, elim = setOf(9), role = MiniCellRole.ELIMINATION)
         }
         Technique.SWORDFISH -> {
-            set(0, 0, "3", MiniCellRole.PATTERN); set(0, 2, "3", MiniCellRole.PATTERN)
-            set(1, 2, "3", MiniCellRole.PATTERN); set(1, 3, "3", MiniCellRole.PATTERN)
-            set(3, 0, "3", MiniCellRole.PATTERN); set(3, 3, "3", MiniCellRole.PATTERN)
-            set(2, 0, "3", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(3), role = MiniCellRole.PATTERN)
+            marks(0, 2, keep = setOf(3), role = MiniCellRole.PATTERN)
+            marks(1, 2, keep = setOf(3), role = MiniCellRole.PATTERN)
+            marks(1, 3, keep = setOf(3), role = MiniCellRole.PATTERN)
+            marks(3, 0, keep = setOf(3), role = MiniCellRole.PATTERN)
+            marks(3, 3, keep = setOf(3), role = MiniCellRole.PATTERN)
+            marks(2, 0, elim = setOf(3), role = MiniCellRole.ELIMINATION)
         }
         Technique.XYZ_WING -> {
-            set(0, 0, "128", MiniCellRole.SECONDARY)
-            set(1, 1, "18", MiniCellRole.PATTERN); set(0, 3, "28", MiniCellRole.PATTERN)
-            set(0, 1, "8", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(1, 2, 8), role = MiniCellRole.SECONDARY)
+            marks(1, 1, keep = setOf(1, 8), role = MiniCellRole.PATTERN)
+            marks(0, 3, keep = setOf(2, 8), role = MiniCellRole.PATTERN)
+            marks(0, 1, elim = setOf(8), role = MiniCellRole.ELIMINATION)
         }
         Technique.W_WING -> {
-            set(0, 0, "47", MiniCellRole.PATTERN); set(2, 3, "47", MiniCellRole.PATTERN)
-            set(3, 0, "4", MiniCellRole.SECONDARY); set(3, 3, "4", MiniCellRole.SECONDARY)
-            set(0, 3, "7", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(4, 7), role = MiniCellRole.PATTERN)
+            marks(2, 3, keep = setOf(4, 7), role = MiniCellRole.PATTERN)
+            marks(3, 0, keep = setOf(4), role = MiniCellRole.SECONDARY)
+            marks(3, 3, keep = setOf(4), role = MiniCellRole.SECONDARY)
+            marks(0, 3, elim = setOf(7), role = MiniCellRole.ELIMINATION)
         }
         Technique.SIMPLE_COLORING -> {
-            set(0, 0, "A", MiniCellRole.PATTERN); set(0, 2, "B", MiniCellRole.SECONDARY)
-            set(3, 2, "A", MiniCellRole.PATTERN); set(3, 1, "B", MiniCellRole.SECONDARY)
-            set(1, 1, "6", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(6), role = MiniCellRole.PATTERN)
+            marks(0, 2, keep = setOf(6), role = MiniCellRole.SECONDARY)
+            marks(3, 2, keep = setOf(6), role = MiniCellRole.PATTERN)
+            marks(3, 1, keep = setOf(6), role = MiniCellRole.SECONDARY)
+            marks(1, 1, elim = setOf(6), role = MiniCellRole.ELIMINATION)
         }
         Technique.UNIQUE_RECTANGLE_TYPE_1 -> {
-            set(0, 0, "38", MiniCellRole.PATTERN); set(0, 3, "38", MiniCellRole.PATTERN)
-            set(1, 0, "38", MiniCellRole.PATTERN); set(1, 3, "38", MiniCellRole.ELIMINATION, true)
+            marks(0, 0, keep = setOf(3, 8), role = MiniCellRole.PATTERN)
+            marks(0, 3, keep = setOf(3, 8), role = MiniCellRole.PATTERN)
+            marks(1, 0, keep = setOf(3, 8), role = MiniCellRole.PATTERN)
+            marks(1, 3, keep = setOf(5), elim = setOf(3, 8), role = MiniCellRole.ELIMINATION)
         }
     }
     return grid

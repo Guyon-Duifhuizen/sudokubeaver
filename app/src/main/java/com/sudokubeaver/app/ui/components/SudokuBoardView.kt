@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,8 +27,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sudokubeaver.app.ui.theme.LocalSudokuBoardColors
@@ -39,11 +40,13 @@ import com.sudokubeaver.domain.model.SudokuUnits
 /**
  * High-contrast, paper-friendly 9x9 Sudoku grid supporting:
  * - Distinct printed givens vs user placements (tabular-nums)
- * - Coexisting Corner marks (Snyder) and Center marks (Cell candidates) with zero collision
+ * - Consistent fixed 3x3 micro-slot annotations inside every empty cell:
+ *     1=TL, 2=T, 3=TR, 4=ML, 5=M, 6=MR, 7=BL, 8=B, 9=BR
+ *   so every candidate always lives in the exact same spatial position across Play, Drills, and Hints.
+ * - Distinct visual weight for Snyder Corner marks vs Center marks without ever colliding
  * - Soft matching-digit & matching-pencil-mark highlights
  * - Progressive Hint visual overlays (Nudge region, Pattern cells, Secondary bridge cells,
  *   and struck-through coral candidate eliminations)
- * - Thick 3x3 box borders vs thin cell hairlines
  */
 @Composable
 fun SudokuBoardView(
@@ -95,8 +98,7 @@ fun SudokuBoardView(
     ) {
         val cellDp = maxWidth / 9f
         val mainFontSp = (cellDp.value * 0.56f).coerceIn(17f, 26f).sp
-        val cornerFontSp = (cellDp.value * 0.21f).coerceIn(7.5f, 10.5f).sp
-        val centerFontSp = (cellDp.value * 0.22f).coerceIn(8f, 11f).sp
+        val markFontSp = (cellDp.value * 0.21f).coerceIn(7.5f, 9.5f).sp
 
         // 9x9 interactive cells layer
         Column(modifier = Modifier.fillMaxSize()) {
@@ -127,7 +129,7 @@ fun SudokuBoardView(
                         }
                         val animatedBg by animateColorAsState(
                             targetValue = targetBg,
-                            animationSpec = tween(140),
+                            animationSpec = tween(120),
                             label = "cellBg"
                         )
 
@@ -171,25 +173,15 @@ fun SudokuBoardView(
                                     )
                                 }
                                 else -> {
-                                    // Coexisting Corner marks (Snyder) + Center marks (Cell candidates)
-                                    val cornerList = SudokuUnits.maskToDigits(cornerMarks[idx])
+                                    val cornerMask = cornerMarks[idx]
                                     val centerMask = centerMarks[idx] or SudokuUnits.digitsToMask(elimDigitsForCell)
-                                    val centerList = SudokuUnits.maskToDigits(centerMask)
-
-                                    if (cornerList.isNotEmpty()) {
-                                        CornerMarksOverlay(
-                                            digits = cornerList,
-                                            highlightedDigit = highlightedDigit,
-                                            fontSize = cornerFontSp
-                                        )
-                                    }
-                                    if (centerList.isNotEmpty()) {
-                                        CenterMarksOverlay(
-                                            digits = centerList,
+                                    if (cornerMask != 0 || centerMask != 0) {
+                                        FixedSlotMarksOverlay(
+                                            cornerMask = cornerMask,
+                                            centerMask = centerMask,
                                             highlightedDigit = highlightedDigit,
                                             eliminatedDigits = elimDigitsForCell,
-                                            hasCorners = cornerList.isNotEmpty(),
-                                            fontSize = centerFontSp
+                                            fontSize = markFontSp
                                         )
                                     }
                                 }
@@ -228,113 +220,80 @@ fun SudokuBoardView(
     }
 }
 
+/**
+ * Renders small, crisp annotations in a fixed 3x3 spatial layout inside every cell:
+ *   1 (TL) | 2 (T) | 3 (TR)
+ *   4 (ML) | 5 (M) | 6 (MR)
+ *   7 (BL) | 8 (B) | 9 (BR)
+ *
+ * Snyder Corner marks and Center candidates share the exact same predictable positions
+ * with zero visual collision, while Corner marks carry a subtle accent weight so they remain distinct.
+ */
 @Composable
-private fun CornerMarksOverlay(
-    digits: List<Int>,
-    highlightedDigit: Int?,
-    fontSize: androidx.compose.ui.unit.TextUnit
-) {
-    val colors = LocalSudokuBoardColors.current
-    val alignments = listOf(
-        Alignment.TopStart,
-        Alignment.TopEnd,
-        Alignment.BottomStart,
-        Alignment.BottomEnd,
-        Alignment.TopCenter,
-        Alignment.BottomCenter,
-        Alignment.CenterStart,
-        Alignment.CenterEnd
-    )
-
-    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 2.5.dp, vertical = 1.dp)) {
-        digits.take(8).forEachIndexed { i, d ->
-            val matched = highlightedDigit == d
-            Text(
-                text = d.toString(),
-                modifier = Modifier
-                    .align(alignments[i])
-                    .then(
-                        if (matched) Modifier
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(colors.matchingMarkBg)
-                            .padding(horizontal = 1.5.dp)
-                        else Modifier
-                    ),
-                style = TabularNumStyle.copy(
-                    fontSize = fontSize,
-                    lineHeight = fontSize,
-                    fontWeight = if (matched) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (matched) colors.matchingMarkInk else colors.cornerMarkInk
-                )
-            )
-        }
-    }
-}
-
-@Composable
-private fun CenterMarksOverlay(
-    digits: List<Int>,
+private fun FixedSlotMarksOverlay(
+    cornerMask: Int,
+    centerMask: Int,
     highlightedDigit: Int?,
     eliminatedDigits: Set<Int>,
-    hasCorners: Boolean,
-    fontSize: androidx.compose.ui.unit.TextUnit
+    fontSize: TextUnit
 ) {
     val colors = LocalSudokuBoardColors.current
-    // Keep center marks compact in the center band so corner marks never collide visually
-    val chunkSize = when {
-        digits.size <= 3 -> digits.size
-        digits.size <= 6 -> 3
-        else -> 3
-    }
-    val rows = digits.chunked(chunkSize)
-    val effectiveFont = if (hasCorners && digits.size > 4) (fontSize.value * 0.86f).sp else fontSize
+    val combinedMask = cornerMask or centerMask
 
     Column(
         modifier = Modifier
-            .padding(horizontal = if (hasCorners) 7.dp else 2.dp, vertical = if (hasCorners) 7.dp else 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .fillMaxSize()
+            .padding(1.5.dp)
     ) {
-        rows.forEach { rowDigits ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                rowDigits.forEach { d ->
-                    val isElim = d in eliminatedDigits
-                    val isMatch = !isElim && highlightedDigit == d
-                    Text(
-                        text = d.toString(),
-                        modifier = Modifier
-                            .then(
-                                when {
-                                    isElim -> Modifier
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(colors.coralElimination.copy(alpha = 0.22f))
-                                        .padding(horizontal = 1.dp)
-                                    isMatch -> Modifier
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(colors.matchingMarkBg)
-                                        .padding(horizontal = 1.dp)
-                                    else -> Modifier
-                                }
-                            ),
-                        style = TabularNumStyle.copy(
-                            fontSize = effectiveFont,
-                            lineHeight = effectiveFont,
-                            fontWeight = when {
-                                isElim -> FontWeight.ExtraBold
-                                isMatch -> FontWeight.Bold
-                                else -> FontWeight.Medium
-                            },
-                            color = when {
-                                isElim -> colors.coralElimination
-                                isMatch -> colors.matchingMarkInk
-                                else -> colors.centerMarkInk
-                            },
-                            textDecoration = if (isElim) TextDecoration.LineThrough else TextDecoration.None
-                        )
-                    )
+        for (row in 0..2) {
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                for (col in 0..2) {
+                    val d = row * 3 + col + 1
+                    val present = SudokuUnits.hasDigit(combinedMask, d)
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (present) {
+                            val isCorner = SudokuUnits.hasDigit(cornerMask, d)
+                            val isElim = d in eliminatedDigits
+                            val isMatch = !isElim && highlightedDigit == d
+
+                            val bgModifier = when {
+                                isElim -> Modifier
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(colors.coralElimination.copy(alpha = 0.24f))
+                                    .padding(horizontal = 1.dp)
+                                isMatch -> Modifier
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(colors.matchingMarkBg)
+                                    .padding(horizontal = 1.dp)
+                                else -> Modifier
+                            }
+
+                            Text(
+                                text = d.toString(),
+                                modifier = bgModifier,
+                                style = TabularNumStyle.copy(
+                                    fontSize = fontSize,
+                                    lineHeight = fontSize,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    fontWeight = when {
+                                        isElim || isMatch -> FontWeight.ExtraBold
+                                        isCorner -> FontWeight.Bold
+                                        else -> FontWeight.Medium
+                                    },
+                                    color = when {
+                                        isElim -> colors.coralElimination
+                                        isMatch -> colors.matchingMarkInk
+                                        isCorner -> colors.userInk
+                                        else -> colors.centerMarkInk
+                                    },
+                                    textDecoration = if (isElim) TextDecoration.LineThrough else TextDecoration.None
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }
