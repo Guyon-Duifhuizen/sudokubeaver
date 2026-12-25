@@ -77,6 +77,21 @@ data class DrillUiState(
     val sessionStreak: Int = 0
 )
 
+data class ExampleUiState(
+    val technique: Technique,
+    val examples: List<PracticeDrill>,
+    val currentIndex: Int = 0,
+    val stepStage: Int = 0, // 0 = Look Here, 1 = See Pattern, 2 = The Move
+    val notationMode: NotationMode = NotationMode.SNYDER,
+    val selectedCell: Int? = null
+) {
+    val currentExample: PracticeDrill get() = examples[currentIndex]
+    val activeStep: LogicalStep get() = currentExample.expectedStep
+    val isStandardExample: Boolean get() = currentIndex == 0
+    val canGoPreviousExample: Boolean get() = currentIndex > 0
+    val hasNextCachedExample: Boolean get() = currentIndex < examples.lastIndex
+}
+
 data class ImportUiState(
     val givens: List<Int> = List(81) { 0 },
     val userDigits: List<Int> = List(81) { 0 },
@@ -111,6 +126,9 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _activeDrill = MutableStateFlow<DrillUiState?>(null)
     val activeDrill: StateFlow<DrillUiState?> = _activeDrill.asStateFlow()
+
+    private val _activeExample = MutableStateFlow<ExampleUiState?>(null)
+    val activeExample: StateFlow<ExampleUiState?> = _activeExample.asStateFlow()
 
     private val _importState = MutableStateFlow(ImportUiState())
     val importState: StateFlow<ImportUiState> = _importState.asStateFlow()
@@ -963,6 +981,123 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
             if (openHintImmediately) {
                 requestSmartHint()
             }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // INTERACTIVE TECHNIQUE EXAMPLES (STANDARD + DIFFERENT + BACK HISTORY)
+    // -------------------------------------------------------------------------
+
+    fun openTechniqueExample(technique: Technique, onReady: () -> Unit) {
+        if (_isGenerating.value) return
+        _isGenerating.value = true
+        viewModelScope.launch {
+            val standard = withContext(Dispatchers.Default) {
+                PuzzleGenerator.generateStandardExample(technique)
+            }
+            _activeExample.value = ExampleUiState(
+                technique = technique,
+                examples = listOf(standard),
+                currentIndex = 0,
+                stepStage = 0,
+                notationMode = settings.value.drillNotationMode,
+                selectedCell = null
+            )
+            _isGenerating.value = false
+            onReady()
+        }
+    }
+
+    fun nextOrDifferentExample() {
+        val state = _activeExample.value ?: return
+        if (state.hasNextCachedExample) {
+            _activeExample.value = state.copy(
+                currentIndex = state.currentIndex + 1,
+                stepStage = 0,
+                selectedCell = null
+            )
+            return
+        }
+        if (_isGenerating.value) return
+        _isGenerating.value = true
+        viewModelScope.launch {
+            val fresh = withContext(Dispatchers.Default) {
+                var candidate = PuzzleGenerator.generateDrill(state.technique)
+                repeat(3) {
+                    if (!candidate.initialValues.contentEquals(state.currentExample.initialValues)) {
+                        return@withContext candidate
+                    }
+                    candidate = PuzzleGenerator.generateDrill(state.technique)
+                }
+                candidate
+            }
+            _activeExample.update { current ->
+                current ?: return@update null
+                val updated = current.examples + fresh
+                current.copy(
+                    examples = updated,
+                    currentIndex = updated.lastIndex,
+                    stepStage = 0,
+                    selectedCell = null
+                )
+            }
+            _isGenerating.value = false
+        }
+    }
+
+    fun previousExample() {
+        _activeExample.update { state ->
+            state ?: return@update null
+            if (!state.canGoPreviousExample) return@update state
+            state.copy(
+                currentIndex = state.currentIndex - 1,
+                stepStage = 0,
+                selectedCell = null
+            )
+        }
+    }
+
+    fun jumpToStandardExample() {
+        _activeExample.update { state ->
+            state ?: return@update null
+            state.copy(
+                currentIndex = 0,
+                stepStage = 0,
+                selectedCell = null
+            )
+        }
+    }
+
+    fun nextExampleStage() {
+        _activeExample.update { state ->
+            state ?: return@update null
+            state.copy(stepStage = (state.stepStage + 1).coerceAtMost(2))
+        }
+    }
+
+    fun previousExampleStage() {
+        _activeExample.update { state ->
+            state ?: return@update null
+            state.copy(stepStage = (state.stepStage - 1).coerceAtLeast(0))
+        }
+    }
+
+    fun selectExampleCell(cell: Int) {
+        _activeExample.update { state ->
+            state ?: return@update null
+            state.copy(selectedCell = if (state.selectedCell == cell) null else cell)
+        }
+    }
+
+    fun cycleExampleNotationMode() {
+        _activeExample.update { state ->
+            state ?: return@update null
+            val next = when (state.notationMode) {
+                NotationMode.OFF -> NotationMode.SNYDER
+                NotationMode.SNYDER -> NotationMode.FULL
+                NotationMode.FULL -> NotationMode.OFF
+            }
+            state.copy(notationMode = next)
         }
     }
 

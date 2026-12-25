@@ -69,6 +69,16 @@ object PuzzleGenerator {
     }
 
     /**
+     * Generates the single deterministic Standard Example for [technique].
+     * Always produces the exact same clear 9x9 board and step so learners have
+     * one reliable textbook reference they can always return to.
+     */
+    fun generateStandardExample(technique: Technique): PracticeDrill {
+        val deterministicSeed = (technique.ordinal + 1).toLong() * 7919L + 1337L
+        return generateDrill(technique = technique, random = Random(deterministicSeed))
+    }
+
+    /**
      * Generates a board already advanced to the exact moment the requested [technique]
      * is the required next logical move.
      */

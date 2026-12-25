@@ -1,5 +1,6 @@
 package com.sudokubeaver.app.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +43,7 @@ private data class MiniCell(
 
 /**
  * Compact 4x4 visual schematic diagram for every technique in the Technique Library,
- * consistent with the game board's fixed 3x3 micro-slot notation (TL=1 .. BR=9).
+ * with crisp 2x2 box dividers and consistent fixed 3x3 micro-slot notation (TL=1 .. BR=9).
  */
 @Composable
 fun TechniqueMiniDiagram(
@@ -57,7 +59,7 @@ fun TechniqueMiniDiagram(
             .size(size)
             .clip(RoundedCornerShape(10.dp))
             .background(colors.boardSurface)
-            .border(1.5.dp, colors.boxBorder.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+            .border(1.5.dp, colors.boxBorder.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             for (r in 0..3) {
@@ -65,7 +67,7 @@ fun TechniqueMiniDiagram(
                     for (c in 0..3) {
                         val item = cells[r * 4 + c]
                         val bg = when (item.role) {
-                            MiniCellRole.EMPTY -> Color.Transparent
+                            MiniCellRole.EMPTY -> colors.peerCell.copy(alpha = 0.25f)
                             MiniCellRole.GIVEN -> colors.peerCell
                             MiniCellRole.PATTERN -> colors.patternCell
                             MiniCellRole.SECONDARY -> colors.secondaryPatternCell
@@ -136,6 +138,16 @@ fun TechniqueMiniDiagram(
                     }
                 }
             }
+        }
+
+        // Crisp 2x2 box divider cross so the mini diagram clearly shows box boundaries
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val midX = this.size.width / 2f
+            val midY = this.size.height / 2f
+            val stroke = 1.4.dp.toPx()
+            val color = colors.boxBorder.copy(alpha = 0.7f)
+            drawLine(color = color, start = Offset(midX, 0f), end = Offset(midX, this.size.height), strokeWidth = stroke)
+            drawLine(color = color, start = Offset(0f, midY), end = Offset(this.size.width, midY), strokeWidth = stroke)
         }
     }
 }

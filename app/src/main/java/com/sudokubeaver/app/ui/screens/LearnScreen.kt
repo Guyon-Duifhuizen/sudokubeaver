@@ -18,12 +18,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +45,7 @@ import com.sudokubeaver.domain.model.TechniqueStats
 fun LearnScreen(
     statsMap: Map<Technique, TechniqueStats>,
     isGenerating: Boolean,
+    onViewExample: (Technique) -> Unit,
     onPracticeTechnique: (Technique) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -62,7 +65,7 @@ fun LearnScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Technique Library", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    text = "Plain-English rules and scan cues for all ${Technique.ALL_IN_ORDER.size} pure-logic patterns.",
+                    text = "Plain-English rules, full 9×9 examples, and scan cues for all ${Technique.ALL_IN_ORDER.size} pure-logic patterns.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -124,6 +127,7 @@ fun LearnScreen(
                 technique = tech,
                 stats = stats,
                 enabled = !isGenerating,
+                onViewExample = { onViewExample(tech) },
                 onPractice = { onPracticeTechnique(tech) }
             )
         }
@@ -137,6 +141,7 @@ private fun TechniqueLibraryCard(
     technique: Technique,
     stats: TechniqueStats,
     enabled: Boolean,
+    onViewExample: () -> Unit,
     onPractice: () -> Unit
 ) {
     Card(
@@ -215,25 +220,37 @@ private fun TechniqueLibraryCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = if (stats.attempts == 0) "Ready to drill"
+                    text = if (stats.attempts == 0) "Ready to explore or drill"
                     else "Mastery ${(stats.masteryScore * 100).toInt()}% • ${stats.successes}/${stats.attempts}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                FilledTonalButton(
-                    onClick = onPractice,
-                    enabled = enabled,
-                    shape = RoundedCornerShape(14.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.FitnessCenter, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Practice this technique")
+                    OutlinedButton(
+                        onClick = onViewExample,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Example")
+                    }
+                    FilledTonalButton(
+                        onClick = onPractice,
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.FitnessCenter, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Practice")
+                    }
                 }
             }
         }

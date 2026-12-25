@@ -30,6 +30,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.sudokubeaver.app.ui.screens.DrillScreen
+import com.sudokubeaver.app.ui.screens.ExampleScreen
 import com.sudokubeaver.app.ui.screens.GameScreen
 import com.sudokubeaver.app.ui.screens.ImportScreen
 import com.sudokubeaver.app.ui.screens.LearnScreen
@@ -51,6 +52,7 @@ private enum class BottomDestination(
 
 private const val ROUTE_GAME = "game"
 private const val ROUTE_DRILL = "drill"
+private const val ROUTE_EXAMPLE = "example"
 
 @Composable
 fun SudokuBeaverApp(viewModel: SudokuViewModel) {
@@ -63,6 +65,7 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val activeGame by viewModel.activeGame.collectAsStateWithLifecycle()
     val activeDrill by viewModel.activeDrill.collectAsStateWithLifecycle()
+    val activeExample by viewModel.activeExample.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     val isGenerating by viewModel.isGenerating.collectAsStateWithLifecycle()
 
@@ -160,6 +163,11 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
                 LearnScreen(
                     statsMap = practiceStats,
                     isGenerating = isGenerating,
+                    onViewExample = { tech ->
+                        viewModel.openTechniqueExample(tech) {
+                            navController.navigate(ROUTE_EXAMPLE)
+                        }
+                    },
                     onPracticeTechnique = { tech ->
                         viewModel.startTechniqueDrill(tech) {
                             navController.navigate(ROUTE_DRILL)
@@ -224,6 +232,35 @@ fun SudokuBeaverApp(viewModel: SudokuViewModel) {
                         onHintClick = viewModel::advanceDrillHint,
                         onRevealClick = viewModel::revealDrillSolution,
                         onNextDrill = viewModel::nextDrill
+                    )
+                }
+            }
+
+            composable(
+                route = ROUTE_EXAMPLE,
+                enterTransition = { fadeIn(animationSpec = tween(120)) },
+                exitTransition = { fadeOut(animationSpec = tween(90)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(120)) },
+                popExitTransition = { fadeOut(animationSpec = tween(90)) }
+            ) {
+                val state = activeExample
+                if (state != null) {
+                    ExampleScreen(
+                        uiState = state,
+                        isGenerating = isGenerating,
+                        onBack = { navController.popBackStack() },
+                        onCellClick = viewModel::selectExampleCell,
+                        onCycleNotation = viewModel::cycleExampleNotationMode,
+                        onPrevStage = viewModel::previousExampleStage,
+                        onNextStage = viewModel::nextExampleStage,
+                        onPrevExample = viewModel::previousExample,
+                        onJumpStandard = viewModel::jumpToStandardExample,
+                        onDifferentExample = viewModel::nextOrDifferentExample,
+                        onPracticeTechnique = { tech ->
+                            viewModel.startTechniqueDrill(tech) {
+                                navController.navigate(ROUTE_DRILL)
+                            }
+                        }
                     )
                 }
             }
