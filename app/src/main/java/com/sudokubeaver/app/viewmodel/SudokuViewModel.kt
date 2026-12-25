@@ -81,12 +81,18 @@ data class ExampleUiState(
     val technique: Technique,
     val examples: List<PracticeDrill>,
     val currentIndex: Int = 0,
-    val stepStage: Int = 0, // 0 = Look Here, 1 = See Pattern, 2 = The Move
+    val stepStage: Int = 0,
     val notationMode: NotationMode = NotationMode.SNYDER,
     val selectedCell: Int? = null
 ) {
     val currentExample: PracticeDrill get() = examples[currentIndex]
     val activeStep: LogicalStep get() = currentExample.expectedStep
+    val stages: List<com.sudokubeaver.domain.model.ExampleWalkthroughStage>
+        get() = com.sudokubeaver.domain.model.ExampleWalkthroughBuilder.build(
+            values = currentExample.initialValues,
+            candidates = currentExample.initialCandidates,
+            step = activeStep
+        )
     val isStandardExample: Boolean get() = currentIndex == 0
     val canGoPreviousExample: Boolean get() = currentIndex > 0
     val hasNextCachedExample: Boolean get() = currentIndex < examples.lastIndex
@@ -1071,7 +1077,8 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
     fun nextExampleStage() {
         _activeExample.update { state ->
             state ?: return@update null
-            state.copy(stepStage = (state.stepStage + 1).coerceAtMost(2))
+            val maxStage = (state.stages.size - 1).coerceAtLeast(0)
+            state.copy(stepStage = (state.stepStage + 1).coerceAtMost(maxStage))
         }
     }
 

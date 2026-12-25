@@ -64,7 +64,16 @@ fun ExampleScreen(
 ) {
     val example = uiState.currentExample
     val step = uiState.activeStep
-    val stage = uiState.stepStage // 0 = Look Here, 1 = See Why, 2 = The Move
+    val stages = remember(example) {
+        com.sudokubeaver.domain.model.ExampleWalkthroughBuilder.build(
+            values = example.initialValues,
+            candidates = example.initialCandidates,
+            step = step
+        )
+    }
+    val stage = uiState.stepStage.coerceIn(0, stages.lastIndex)
+    val currentStage = stages[stage]
+    val isFinalStage = stage == stages.lastIndex
 
     val values = remember(example) { example.initialValues.toList() }
     val candidates = remember(example) { example.initialCandidates.toList() }
@@ -85,30 +94,8 @@ fun ExampleScreen(
         }
     }
 
-    val hintOverlayMarks = remember(stage, example) {
-        if (stage >= 1) {
-            SudokuUnits.computeFocusedStepMarks(example.initialCandidates, step).toList()
-        } else {
-            emptyList()
-        }
-    }
-
-    val nudgeCells = if (stage == 0) step.nudgeRegionCells else emptySet()
-    val patternCells = if (stage >= 1) step.patternCells else emptySet()
-    val secondaryCells = if (stage >= 1) step.secondaryCells else emptySet()
-    val eliminations = if (stage >= 2) step.eliminations else emptyMap()
-    val forcedPlacement = if (stage >= 2) step.placement else null
-
-    val stageTitle = when (stage) {
-        0 -> "1/3 • Look Here"
-        1 -> "2/3 • See the Pattern"
-        else -> "3/3 • The Move"
-    }
-
-    val stageBody = when (stage) {
-        0 -> step.nudgeText
-        else -> step.explanation
-    }
+    val stageTitle = "${stage + 1}/${stages.size} • ${currentStage.title}"
+    val stageBody = currentStage.body
 
     val resultSummary = remember(step) {
         if (step.placement != null) {
@@ -179,13 +166,13 @@ fun ExampleScreen(
             cornerMarks = displayedCornerMarks,
             centerMarks = displayedCenterMarks,
             selectedCell = uiState.selectedCell,
-            highlightedDigit = step.focusDigits.firstOrNull(),
-            nudgeCells = nudgeCells,
-            patternCells = patternCells,
-            secondaryCells = secondaryCells,
-            eliminations = eliminations,
-            forcedPlacement = forcedPlacement,
-            hintOverlayMarks = hintOverlayMarks,
+            highlightedDigit = currentStage.highlightedDigit,
+            nudgeCells = currentStage.nudgeCells,
+            patternCells = currentStage.patternCells,
+            secondaryCells = currentStage.secondaryCells,
+            eliminations = currentStage.eliminations,
+            forcedPlacement = currentStage.forcedPlacement,
+            hintOverlayMarks = currentStage.hintOverlayMarks,
             onCellClick = onCellClick,
             modifier = Modifier.padding(vertical = 2.dp)
         )
@@ -250,7 +237,7 @@ fun ExampleScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                if (stage == 2) {
+                if (currentStage.showResultSummary) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
@@ -281,14 +268,19 @@ fun ExampleScreen(
                         Text("Step Back", style = MaterialTheme.typography.labelLarge)
                     }
 
-                    if (stage < 2) {
+                    if (!isFinalStage) {
                         Button(
                             onClick = onNextStage,
                             modifier = Modifier.weight(1.25f).height(40.dp),
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
-                            Text(if (stage == 0) "See Why" else "Show Move", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = currentStage.nextButtonLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Spacer(Modifier.width(4.dp))
                             Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
