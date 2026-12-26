@@ -22,6 +22,7 @@ import com.sudokubeaver.domain.model.ThemeMode
 import com.sudokubeaver.domain.solver.LogicalSolver
 import com.sudokubeaver.domain.solver.UniquenessValidator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -101,13 +102,15 @@ data class ExampleUiState(
 data class ImportUiState(
     val givens: List<Int> = List(81) { 0 },
     val userDigits: List<Int> = List(81) { 0 },
-    val selectedCell: Int? = null,
+    val selectedCell: Int? = 0,
     val entryRole: ImportEntryRole = ImportEntryRole.GIVEN,
     val pasteText: String = "",
     val pasteError: String? = null,
     val validation: GridValidationResult? = null,
+    val progressConflictCells: Set<Int> = emptySet(),
     val title: String = "Paper Rescue",
-    val isValidating: Boolean = false
+    val isValidating: Boolean = false,
+    val isLaunching: Boolean = false
 )
 
 class SudokuViewModel(application: Application) : AndroidViewModel(application) {
@@ -138,6 +141,8 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _importState = MutableStateFlow(ImportUiState())
     val importState: StateFlow<ImportUiState> = _importState.asStateFlow()
+
+    private var importValidationJob: Job? = null
 
     private val _isGenerating = MutableStateFlow(false)
     val isGenerating: StateFlow<Boolean> = _isGenerating.asStateFlow()
@@ -880,7 +885,7 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onImportDigitTap(digit: Int) {
         val state = _importState.value
-        val cell = state.selectedCell ?: return
+        val cell = state.selectedCell ?: 0
         val givens = state.givens.toMutableList()
         val userDigits = state.userDigits.toMutableList()
         when (state.entryRole) {
@@ -893,7 +898,8 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
                 userDigits[cell] = if (userDigits[cell] == digit) 0 else digit
             }
         }
-        updateImportGrid(givens, userDigits)
+        _importState.update { it.copy(selectedCell = cell) }
+        updateImportGrid(givens = givens, userDigits = userDigits, syncPasteText = true)
     }
 
     fun eraseImportCell() {
@@ -903,62 +909,166 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         val userDigits = state.userDigits.toMutableList()
         givens[cell] = 0
         userDigits[cell] = 0
-        updateImportGrid(givens, userDigits)
+        updateImportGrid(givens = givens, userDigits = userDigits, syncPasteText = true)
     }
 
     fun clearImportGrid() {
+        importValidationJob?.cancel()
+        importValidationJob = null
         _importState.value = ImportUiState()
     }
 
     fun onImportPasteChange(text: String) {
-        val cleaned = text.filter { it in '0'..'9' || it == '.' }
-        if (cleaned.length == 81) {
-            val parsed = SolverGrid.parsePuzzleString(cleaned).toList()
-            _importState.update { it.copy(pasteText = text, pasteError = null) }
-            updateImportGrid(givens = parsed, userDigits = List(81) { 0 })
-        } else {
+        val cleaned = text.filter { it in '0'..'9' || it == '.' || it == '-' || it == '_' || it == '*' }
+        if (text.isBlank()) {
+            importValidationJob?.cancel()
+            importValidationJob = null
             _importState.update {
                 it.copy(
-                    pasteText = text,
-                    pasteError = if (text.isBlank()) null else "${cleaned.length}/81 digits recognized (use 0 or . for blanks)"
+                    givens = List(81) { 0 },
+                    userDigits = List(81) { 0 },
+                    pasteText = "",
+                    pasteError = null,
+                    validation = null,
+                    progressConflictCells = emptySet(),
+                    isValidating = false
+                )
+            }
+            return
+        }
+
+        val parsed = List(81) { i ->
+            if (i < cleaned.length) {
+                val ch = cleaned[i]
+                if (ch in '1'..'9') ch - '0' else 0
+            } else {
+                0
+            }
+        }
+        val errorMsg = when {
+            cleaned.length == 81 -> null
+            cleaned.length < 81 -> "${cleaned.length}/81 cells recognized — enter ${81 - cleaned.length} more (use 0, ., -, or _ for blanks)"
+            else -> "${cleaned.length}/81 cells — remove ${cleaned.length - 81} extra character(s)"
+        }
+        _importState.update { it.copy(pasteText = text, pasteError = errorMsg) }
+        updateImportGrid(
+            givens = parsed,
+            userDigits = List(81) { 0 },
+            syncPasteText = false,
+            allowUniqueLaunch = cleaned.length == 81
+        )
+    }
+
+    private fun hasDirectConflict(values: IntArray): Boolean {
+        for (cell in 0 until 81) {
+            val d = values[cell]
+            if (d == 0) continue
+            for (peer in SudokuUnits.PEERS[cell]) {
+                if (values[peer] == d) return true
+            }
+        }
+        return false
+    }
+
+    private fun updateImportGrid(
+        givens: List<Int>,
+        userDigits: List<Int>,
+        syncPasteText: Boolean = true,
+        allowUniqueLaunch: Boolean = true
+    ) {
+        importValidationJob?.cancel()
+        val combined = IntArray(81) { i -> if (givens[i] != 0) givens[i] else userDigits[i] }
+        val nonZeroCount = combined.count { it != 0 }
+        val syncedPaste = if (syncPasteText) {
+            if (nonZeroCount == 0) "" else combined.joinToString("") { if (it == 0) "." else it.toString() }
+        } else {
+            _importState.value.pasteText
+        }
+
+        if (nonZeroCount == 0) {
+            _importState.update {
+                it.copy(
+                    givens = givens,
+                    userDigits = userDigits,
+                    pasteText = syncedPaste,
+                    pasteError = if (syncPasteText) null else it.pasteError,
+                    validation = null,
+                    progressConflictCells = emptySet(),
+                    isValidating = false
+                )
+            }
+            return
+        }
+
+        // Fast O(81) duplicate check before any backtracking
+        val givensArr = givens.toIntArray()
+        val givensCount = givensArr.count { it != 0 }
+        if (nonZeroCount < 17) {
+            val conflict = hasDirectConflict(combined)
+            _importState.update {
+                it.copy(
+                    givens = givens,
+                    userDigits = userDigits,
+                    pasteText = syncedPaste,
+                    pasteError = if (syncPasteText) null else it.pasteError,
+                    validation = if (conflict) GridValidationResult.NoSolution else null,
+                    progressConflictCells = emptySet(),
+                    isValidating = false
+                )
+            }
+            return
+        }
+
+        _importState.update {
+            it.copy(
+                givens = givens,
+                userDigits = userDigits,
+                pasteText = syncedPaste,
+                pasteError = if (syncPasteText) null else it.pasteError,
+                isValidating = true
+            )
+        }
+
+        importValidationJob = viewModelScope.launch {
+            val (result, progressConflicts) = withContext(Dispatchers.Default) {
+                if (!allowUniqueLaunch) {
+                    val conflict = hasDirectConflict(combined)
+                    return@withContext (if (conflict) GridValidationResult.NoSolution else null) to emptySet()
+                }
+                // Validate Printed Givens first so Paper Rescue works even if Your Progress has a typo!
+                if (givensCount >= 17) {
+                    val givensCheck = UniquenessValidator.validate(givensArr)
+                    if (givensCheck is GridValidationResult.UniqueSolution) {
+                        val wrongProgress = (0 until 81).filter { idx ->
+                            userDigits[idx] != 0 && userDigits[idx] != givensCheck.solution[idx]
+                        }.toSet()
+                        return@withContext givensCheck to wrongProgress
+                    }
+                    // If givens alone had multiple solutions, check combined in case user put some givens in Progress
+                    if (givensCheck is GridValidationResult.MultipleSolutions && nonZeroCount > givensCount) {
+                        return@withContext UniquenessValidator.validate(combined) to emptySet()
+                    }
+                    return@withContext givensCheck to emptySet()
+                }
+                UniquenessValidator.validate(combined) to emptySet()
+            }
+            _importState.update {
+                it.copy(
+                    validation = result,
+                    progressConflictCells = progressConflicts,
+                    isValidating = false
                 )
             }
         }
     }
 
-    private fun updateImportGrid(givens: List<Int>, userDigits: List<Int>) {
-        val combined = IntArray(81) { i -> if (givens[i] != 0) givens[i] else userDigits[i] }
-        val nonZeroCount = combined.count { it != 0 }
-        _importState.update {
-            it.copy(
-                givens = givens,
-                userDigits = userDigits,
-                isValidating = nonZeroCount >= 17,
-                validation = if (nonZeroCount == 0) null else it.validation
-            )
-        }
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.Default) {
-                // Validate the base givens (or combined if givens alone are ambiguous)
-                val givensArr = givens.toIntArray()
-                val combinedCheck = UniquenessValidator.validate(combined)
-                if (combinedCheck is GridValidationResult.NoSolution) {
-                    GridValidationResult.NoSolution
-                } else if (givensArr.count { it != 0 } >= 17) {
-                    UniquenessValidator.validate(givensArr)
-                } else {
-                    combinedCheck
-                }
-            }
-            _importState.update { it.copy(validation = result, isValidating = false) }
-        }
-    }
-
     fun launchImportedGame(openHintImmediately: Boolean, onReady: () -> Unit) {
         val state = _importState.value
+        if (state.isLaunching || state.isValidating) return
         val valid = state.validation as? GridValidationResult.UniqueSolution ?: return
         val combined = List(81) { i -> if (state.givens[i] != 0) state.givens[i] else state.userDigits[i] }
         val givens = if (state.givens.any { it != 0 }) state.givens else combined
+        _importState.update { it.copy(isLaunching = true) }
         viewModelScope.launch {
             val tier = withContext(Dispatchers.Default) {
                 LogicalSolver.solveLogically(
@@ -983,6 +1093,7 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
             )
             repository.upsertGame(game)
             _activeGame.value = ActiveGameUiState(game = game)
+            _importState.update { it.copy(isLaunching = false) }
             onReady()
             if (openHintImmediately) {
                 requestSmartHint()

@@ -2,7 +2,6 @@ package com.sudokubeaver.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,10 +24,10 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -67,6 +66,7 @@ fun ImportScreen(
         List(81) { i -> if (uiState.givens[i] != 0) uiState.givens[i] else uiState.userDigits[i] }
     }
     val isValidUnique = uiState.validation is GridValidationResult.UniqueSolution
+    val canLaunch = isValidUnique && !uiState.isValidating && !uiState.isLaunching
 
     Column(
         modifier = modifier
@@ -106,7 +106,8 @@ fun ImportScreen(
         ValidationStatusBanner(
             validation = uiState.validation,
             isValidating = uiState.isValidating,
-            clueCount = combinedValues.count { it != 0 }
+            clueCount = combinedValues.count { it != 0 },
+            progressConflictCount = uiState.progressConflictCells.size
         )
 
         if (pasteMode) {
@@ -116,25 +117,25 @@ fun ImportScreen(
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3,
                 maxLines = 4,
-                label = { Text("81-character puzzle string (0 or . for blanks)") },
+                label = { Text("81-char puzzle (0, ., -, or _ for blanks)") },
                 placeholder = { Text("004300209005009001070060043...") },
                 supportingText = {
-                    Text(uiState.pasteError ?: "Spaces and line breaks are ignored automatically.")
+                    Text(uiState.pasteError ?: "Spaces and line breaks are ignored. Tap any cell below to fix a typo.")
                 },
                 shape = RoundedCornerShape(14.dp)
             )
         } else {
-            // Distinguish printed givens vs user progress
+            // Distinguish printed givens vs user progress + compact Erase / Clear icon buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
                         selected = uiState.entryRole == ImportEntryRole.GIVEN,
                         onClick = { onSetEntryRole(ImportEntryRole.GIVEN) },
-                        label = { Text("Printed Given") }
+                        label = { Text("Given") }
                     )
                     FilterChip(
                         selected = uiState.entryRole == ImportEntryRole.USER_PROGRESS,
@@ -143,26 +144,24 @@ fun ImportScreen(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(
+                    FilledTonalIconButton(
                         onClick = onEraseCell,
                         enabled = uiState.selectedCell != null,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(10.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = "Erase", modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = "Erase cell", modifier = Modifier.size(18.dp))
                     }
-                    OutlinedButton(
+                    FilledTonalIconButton(
                         onClick = onClearGrid,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(10.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear grid", modifier = Modifier.size(18.dp))
                     }
                 }
             }
         }
 
-        // Live 9x9 Preview / Interactive Board
+        // Live 9x9 Preview / Interactive Board (tapping a cell in Paste mode switches to Grid Entry to fix typos!)
         SudokuBoardView(
             givens = uiState.givens,
             values = combinedValues,
@@ -171,8 +170,10 @@ fun ImportScreen(
             selectedCell = if (pasteMode) null else uiState.selectedCell,
             highlightedDigit = null,
             highlightConflicts = true,
+            nudgeCells = uiState.progressConflictCells,
             onCellClick = { cell ->
-                if (!pasteMode) onSelectCell(cell)
+                if (pasteMode) pasteMode = false
+                onSelectCell(cell)
             }
         )
 
@@ -192,7 +193,7 @@ fun ImportScreen(
         ) {
             FilledTonalButton(
                 onClick = { onLaunchGame(false) },
-                enabled = isValidUnique,
+                enabled = canLaunch,
                 modifier = Modifier.weight(1f).height(48.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
@@ -202,7 +203,7 @@ fun ImportScreen(
             }
             Button(
                 onClick = { onLaunchGame(true) },
-                enabled = isValidUnique,
+                enabled = canLaunch,
                 modifier = Modifier.weight(1.2f).height(48.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
@@ -220,7 +221,8 @@ fun ImportScreen(
 private fun ValidationStatusBanner(
     validation: GridValidationResult?,
     isValidating: Boolean,
-    clueCount: Int
+    clueCount: Int,
+    progressConflictCount: Int
 ) {
     val (bg, fg, icon, text) = when {
         isValidating -> Quad(
@@ -228,6 +230,12 @@ private fun ValidationStatusBanner(
             MaterialTheme.colorScheme.onSurfaceVariant,
             null,
             "Checking uniqueness…"
+        )
+        validation is GridValidationResult.UniqueSolution && progressConflictCount > 0 -> Quad(
+            MaterialTheme.colorScheme.tertiaryContainer,
+            MaterialTheme.colorScheme.onTertiaryContainer,
+            Icons.Rounded.Warning,
+            "Valid puzzle — $progressConflictCount progress digit(s) conflict. Fix highlighted cells or tap Rescue Hint."
         )
         validation is GridValidationResult.UniqueSolution -> Quad(
             MaterialTheme.colorScheme.secondaryContainer,
@@ -251,7 +259,7 @@ private fun ValidationStatusBanner(
             MaterialTheme.colorScheme.surfaceVariant,
             MaterialTheme.colorScheme.onSurfaceVariant,
             null,
-            "Tap cells to enter clues ($clueCount/81 filled)"
+            "Tap cells to enter clues ($clueCount/17+ needed)"
         )
     }
 

@@ -67,9 +67,9 @@ class SolverGrid(
         fun fromString(puzzle: String): SolverGrid = fromValues(parsePuzzleString(puzzle))
 
         fun parsePuzzleString(puzzle: String): IntArray {
-            val cleaned = puzzle.filter { it in '0'..'9' || it == '.' }
+            val cleaned = puzzle.filter { it in '0'..'9' || it == '.' || it == '-' || it == '_' || it == '*' }
             require(cleaned.length == 81) {
-                "Expected 81 Sudoku characters (digits 0-9 or '.'), got ${cleaned.length}"
+                "Expected 81 Sudoku characters (digits 1-9 and 0, ., -, _, or * for blanks), got ${cleaned.length}"
             }
             return IntArray(81) { i ->
                 val ch = cleaned[i]
