@@ -1,4 +1,8 @@
-# SudokuBeaver
+<p align="center">
+  <img src="assets/app-icon.png" alt="SudokuBeaver app icon" width="128" height="128" />
+</p>
+
+<h1 align="center">SudokuBeaver</h1>
 
 A native Android Sudoku learning and practice app built with **Kotlin**, **Jetpack Compose**, and **Material 3** — zero ads, zero login walls, 100% offline.
 
