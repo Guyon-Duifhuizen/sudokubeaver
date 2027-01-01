@@ -58,6 +58,7 @@ fun SudokuBoardView(
     highlightedDigit: Int?,
     modifier: Modifier = Modifier,
     highlightConflicts: Boolean = false,
+    highlightDigitHouses: Boolean = true,
     nudgeCells: Set<Int> = emptySet(),
     patternCells: Set<Int> = emptySet(),
     secondaryCells: Set<Int> = emptySet(),
@@ -68,6 +69,15 @@ fun SudokuBoardView(
 ) {
     val boardColors = LocalSudokuBoardColors.current
     val haptic = LocalHapticFeedback.current
+
+    val highlightedPeers: Set<Int> = remember(values, selectedCell, highlightedDigit, highlightDigitHouses) {
+        SudokuUnits.computeHighlightedPeerCells(
+            values = values,
+            selectedCell = selectedCell,
+            highlightedDigit = highlightedDigit,
+            includeAllMatchingDigitHouses = highlightDigitHouses
+        )
+    }
 
     val conflictCells: Set<Int> = remember(values, highlightConflicts) {
         if (!highlightConflicts) emptySet()
@@ -110,7 +120,7 @@ fun SudokuBoardView(
                         val value = values[idx]
                         val isGiven = givens[idx] != 0
                         val isSelected = selectedCell == idx
-                        val isPeer = selectedCell != null && SudokuUnits.sees(selectedCell, idx)
+                        val isPeer = idx in highlightedPeers
                         val isSameDigit = highlightedDigit != null && value == highlightedDigit
                         val isConflict = idx in conflictCells
                         val elimDigitsForCell = eliminations[idx].orEmpty()
@@ -139,6 +149,13 @@ fun SudokuBoardView(
                                 .weight(1f)
                                 .fillMaxSize()
                                 .background(animatedBg)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(1.75.dp, boardColors.selectedCellBorder)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null

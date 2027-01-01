@@ -167,6 +167,7 @@ fun ExampleScreen(
             centerMarks = displayedCenterMarks,
             selectedCell = uiState.selectedCell,
             highlightedDigit = currentStage.highlightedDigit,
+            highlightDigitHouses = uiState.selectedCell != null,
             nudgeCells = currentStage.nudgeCells,
             patternCells = currentStage.patternCells,
             secondaryCells = currentStage.secondaryCells,

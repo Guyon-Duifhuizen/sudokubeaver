@@ -152,4 +152,46 @@ object SudokuUnits {
         }
         return focused
     }
+
+    /**
+     * Computes every cell whose house (row, column, or 3x3 box) should be highlighted:
+     * - All peers of [selectedCell], if any.
+     * - When [includeAllMatchingDigitHouses] is true and [highlightedDigit] is in 1..9
+     *   (either with no cell selected, or when [selectedCell] holds [highlightedDigit]),
+     *   all peers (row, column, and 3x3 box) of EVERY placed instance of [highlightedDigit]
+     *   on the board — highlighting every house already solved for that digit.
+     */
+    fun computeHighlightedPeerCells(
+        values: List<Int>,
+        selectedCell: Int?,
+        highlightedDigit: Int?,
+        includeAllMatchingDigitHouses: Boolean = true
+    ): Set<Int> {
+        val covered = HashSet<Int>(64)
+
+        if (selectedCell != null && selectedCell in 0 until CELL_COUNT) {
+            for (peer in PEERS[selectedCell]) {
+                covered.add(peer)
+            }
+        }
+
+        val digit = highlightedDigit
+        val shouldHighlightDigitHouses = includeAllMatchingDigitHouses &&
+            digit != null &&
+            digit in 1..9 &&
+            (selectedCell == null || (selectedCell in values.indices && values[selectedCell] == digit))
+
+        if (shouldHighlightDigitHouses) {
+            val limit = minOf(CELL_COUNT, values.size)
+            for (cell in 0 until limit) {
+                if (values[cell] == digit) {
+                    for (peer in PEERS[cell]) {
+                        covered.add(peer)
+                    }
+                }
+            }
+        }
+
+        return covered
+    }
 }

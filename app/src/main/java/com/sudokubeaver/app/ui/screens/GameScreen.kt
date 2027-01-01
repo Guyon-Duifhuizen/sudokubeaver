@@ -168,6 +168,8 @@ fun GameScreen(
             selectedCell = uiState.selectedCell,
             highlightedDigit = uiState.highlightedDigit,
             highlightConflicts = settings.highlightConflicts,
+            highlightDigitHouses = hint == null ||
+                (uiState.selectedCell != null && game.current.values[uiState.selectedCell] == uiState.highlightedDigit),
             nudgeCells = nudgeCells,
             patternCells = patternCells,
             secondaryCells = secondaryCells,

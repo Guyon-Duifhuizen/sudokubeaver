@@ -212,6 +212,7 @@ fun DrillScreen(
             centerMarks = displayedCenterMarks,
             selectedCell = uiState.selectedCell,
             highlightedDigit = uiState.highlightedDigit,
+            highlightDigitHouses = uiState.highlightDigitHouses,
             nudgeCells = nudgeCells,
             patternCells = patternCells,
             secondaryCells = secondaryCells,

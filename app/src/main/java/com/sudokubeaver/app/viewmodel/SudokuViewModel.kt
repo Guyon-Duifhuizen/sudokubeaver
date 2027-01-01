@@ -71,6 +71,7 @@ data class DrillUiState(
     val remainingEliminations: Map<Int, Set<Int>>,
     val selectedCell: Int? = null,
     val highlightedDigit: Int? = null,
+    val highlightDigitHouses: Boolean = false,
     val hintLevel: Int = 0, // 0 = hidden, 1 = nudge, 2 = pattern & proof
     val feedback: DrillFeedback? = null,
     val completed: Boolean = false,
@@ -249,9 +250,13 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val game = state.game
-        // If selected cell is a given, just highlight the tapped digit
+        // If selected cell is a given, switch highlight cleanly to the tapped digit
         if (game.givens[cell] != 0) {
-            _activeGame.value = state.copy(highlightedDigit = digit)
+            val nextSelected = if (game.current.values[cell] == digit) cell else null
+            _activeGame.value = state.copy(
+                selectedCell = nextSelected,
+                highlightedDigit = digit
+            )
             return
         }
 
@@ -279,14 +284,22 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
             }
             InputMode.CORNER -> {
                 if (values[cell] != 0) {
-                    _activeGame.value = state.copy(highlightedDigit = digit)
+                    val nextSelected = if (values[cell] == digit) cell else null
+                    _activeGame.value = state.copy(
+                        selectedCell = nextSelected,
+                        highlightedDigit = digit
+                    )
                     return
                 }
                 corners[cell] = corners[cell] xor SudokuUnits.bit(digit)
             }
             InputMode.CENTER -> {
                 if (values[cell] != 0) {
-                    _activeGame.value = state.copy(highlightedDigit = digit)
+                    val nextSelected = if (values[cell] == digit) cell else null
+                    _activeGame.value = state.copy(
+                        selectedCell = nextSelected,
+                        highlightedDigit = digit
+                    )
                     return
                 }
                 val bit = SudokuUnits.bit(digit)
@@ -654,7 +667,8 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
             val v = state.currentValues[cell]
             state.copy(
                 selectedCell = cell,
-                highlightedDigit = if (v in 1..9) v else state.highlightedDigit
+                highlightedDigit = if (v in 1..9) v else state.highlightedDigit,
+                highlightDigitHouses = true
             )
         }
     }
@@ -664,8 +678,10 @@ class SudokuViewModel(application: Application) : AndroidViewModel(application) 
         if (state.completed) return
         val cell = state.selectedCell
         if (cell == null) {
+            val nextDigit = if (state.highlightedDigit == digit && state.highlightDigitHouses) null else digit
             _activeDrill.value = state.copy(
-                highlightedDigit = if (state.highlightedDigit == digit) null else digit
+                highlightedDigit = nextDigit,
+                highlightDigitHouses = nextDigit != null
             )
             return
         }
